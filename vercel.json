@@ -1,5 +1,6 @@
 {
   "rewrites": [
-    { "source": "/office/request", "destination": "/index.html" }
+    { "source": "/office/request", "destination": "/index.html" },
+    { "source": "/coordinator", "destination": "/index.html" }
   ]
 }
