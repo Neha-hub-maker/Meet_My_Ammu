@@ -10,7 +10,8 @@
     "dev": "vite",
     "type-check": "tsc --noEmit",
     "build": "vite build",
-    "test:assignment-events": "node scripts/test-assignment-events.mjs"
+    "test:assignment-events": "node scripts/test-assignment-events.mjs",
+    "relay:assignment-event": "node scripts/relay-assignment-event.mjs"
   },
   "dependencies": {
     "react": "^19.3.1",
