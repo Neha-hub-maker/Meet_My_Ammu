@@ -159,6 +159,23 @@
   margin-top: 1rem;
 }
 
+.coordinator-offer {
+  margin-top: 0.75rem;
+}
+
+.coordinator-history {
+  margin-top: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--office-border);
+}
+
+.coordinator-history ul {
+  margin: 0.5rem 0 0;
+  padding-inline-start: 1.15rem;
+  color: var(--office-muted);
+  line-height: 1.6;
+}
+
 @media (min-width: 48rem) {
   .coordinator-dishes {
     grid-template-columns: repeat(2, minmax(0, 1fr));

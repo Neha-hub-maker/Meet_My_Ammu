@@ -5,6 +5,7 @@ import type { TrialDish } from './trialLunchMenu';
 interface Cook {
   id: string;
   name: string;
+  banglaName: string;
   area: string;
   approvedDishes: readonly TrialDish[];
   // Capacity for each recurring lunch window. A missing window means unavailable.
@@ -12,25 +13,25 @@ interface Cook {
 }
 
 const [early, midday, late] = LUNCH_WINDOWS;
-const COOKS: readonly Cook[] = [
+export const DEMO_COOKS: readonly Cook[] = [
   {
-    id: 'asha', name: 'Asha Rahman', area: SERVICE_AREA, approvedDishes: ['Rice', 'Dal'],
+    id: 'asha', name: 'Asha Rahman', banglaName: 'আশা রহমান', area: SERVICE_AREA, approvedDishes: ['Rice', 'Dal'],
     capacity: { [early]: 112, [midday]: 104, [late]: 96 },
   },
   {
-    id: 'farah', name: 'Farah Sultana', area: SERVICE_AREA, approvedDishes: ['Dal'],
+    id: 'farah', name: 'Farah Sultana', banglaName: 'ফারাহ সুলতানা', area: SERVICE_AREA, approvedDishes: ['Dal'],
     capacity: { [early]: 52, [late]: 55 },
   },
   {
-    id: 'mina', name: 'Mina Akter', area: SERVICE_AREA, approvedDishes: ['Chicken curry'],
+    id: 'mina', name: 'Mina Akter', banglaName: 'মিনা আক্তার', area: SERVICE_AREA, approvedDishes: ['Chicken curry'],
     capacity: { [early]: 90, [midday]: 78, [late]: 70 },
   },
   {
-    id: 'rima', name: 'Rima Das', area: SERVICE_AREA, approvedDishes: ['Chicken curry'],
+    id: 'rima', name: 'Rima Das', banglaName: 'রিমা দাস', area: SERVICE_AREA, approvedDishes: ['Chicken curry'],
     capacity: { [early]: 68, [midday]: 64, [late]: 56 },
   },
   {
-    id: 'tania', name: 'Tania Karim', area: SERVICE_AREA, approvedDishes: ['Rice', 'Fried vegetables'],
+    id: 'tania', name: 'Tania Karim', banglaName: 'তানিয়া করিম', area: SERVICE_AREA, approvedDishes: ['Rice', 'Fried vegetables'],
     capacity: { [early]: 75, [midday]: 70, [late]: 65 },
   },
 ];
@@ -52,21 +53,39 @@ export interface SavedPlan {
   chickenBackup?: CookMatch;
 }
 
+export type AssignmentResponse = 'accepted' | 'declined';
+
+export interface AssignmentOffer extends DishAssignment {
+  id: string;
+  response: 'pending' | AssignmentResponse;
+  respondedAt?: string;
+}
+
+export interface RecordedPlan extends SavedPlan {
+  assignments: AssignmentOffer[];
+}
+
+export const RESPONSE_LABELS: Record<AssignmentOffer['response'], string> = {
+  pending: 'Awaiting response', accepted: 'Accepted', declined: 'Declined',
+};
+
 export interface ProposedPlan extends SavedPlan {
   shortages: { dish: TrialDish; unmetPortions: number; bestCapacity: number }[];
 }
 
-export function proposePlan(request: TrialLunchRequest, requests: readonly TrialLunchRequest[]): ProposedPlan {
+function slotCapacity(request: TrialLunchRequest, requests: readonly TrialLunchRequest[]) {
   const slot = LUNCH_WINDOWS.find((window) => window === request.deliveryWindow);
-  const team = COOKS.filter((cook) => cook.area === request.serviceArea);
+  const team = DEMO_COOKS.filter((cook) => cook.area === request.serviceArea);
   const remaining = new Map(team.map((cook) => [cook.id, slot ? (cook.capacity[slot] ?? 0) : 0]));
   const portions = request.mealCount;
 
   for (const other of requests) {
-    if (other.reference === request.reference || other.serviceArea !== request.serviceArea
-      || other.deliveryDate !== request.deliveryDate || other.deliveryWindow !== request.deliveryWindow) continue;
+    if (other.serviceArea !== request.serviceArea || other.deliveryDate !== request.deliveryDate
+      || other.deliveryWindow !== request.deliveryWindow) continue;
     for (const assignment of other.plan?.assignments ?? []) {
-      remaining.set(assignment.cookId, Math.max(0, (remaining.get(assignment.cookId) ?? 0) - assignment.portions));
+      if (assignment.response !== 'declined') {
+        remaining.set(assignment.cookId, Math.max(0, (remaining.get(assignment.cookId) ?? 0) - assignment.portions));
+      }
     }
   }
 
@@ -88,6 +107,24 @@ export function proposePlan(request: TrialLunchRequest, requests: readonly Trial
     };
   }
 
+  return { team, remaining, capacity, rankedCooks, match };
+}
+
+export function findBackup(request: TrialLunchRequest, requests: readonly TrialLunchRequest[], dish: TrialDish) {
+  const offers = request.plan?.assignments.filter((assignment) => assignment.dish === dish) ?? [];
+  if (offers.length === 0 || offers.some((assignment) => assignment.response !== 'declined')) return undefined;
+
+  const otherRequests = requests.filter((other) => other.reference !== request.reference);
+  const { rankedCooks, match } = slotCapacity(request, [...otherRequests, request]);
+  const backup = rankedCooks(dish).find((cook) => !offers.some((offer) => offer.cookId === cook.id));
+  return backup ? { dish, portions: request.mealCount, ...match(backup, dish) } : undefined;
+}
+
+export function proposePlan(request: TrialLunchRequest, requests: readonly TrialLunchRequest[]): ProposedPlan {
+  const { team, remaining, capacity, rankedCooks, match } = slotCapacity(
+    request, requests.filter((other) => other.reference !== request.reference),
+  );
+  const portions = request.mealCount;
   let best: DishAssignment[] = [];
   const current: DishAssignment[] = [];
 

@@ -58,6 +58,7 @@ export function LunchPage() {
                 See today’s menu <span className="down-arrow" aria-hidden="true" />
               </a>
               <a className="hero-demo-link" href="/coordinator">Coordinator demo</a>
+              <a className="hero-demo-link" href="/cook/assignments">Cook demo</a>
             </nav>
           </header>
 
