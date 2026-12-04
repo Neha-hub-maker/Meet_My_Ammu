@@ -17,15 +17,13 @@ const meals = [
 export function LunchPage() {
   const storyRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
-  const posterRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const story = storyRef.current;
     const stage = stageRef.current;
-    const poster = posterRef.current;
     const canvas = canvasRef.current;
-    if (story && stage && poster && canvas) return playLunchOnScroll(story, stage, poster, canvas);
+    if (story && stage && canvas) return playLunchOnScroll(story, stage, canvas);
   }, []);
 
   return (
@@ -35,7 +33,6 @@ export function LunchPage() {
           <div className="scene-light" aria-hidden="true" />
           <div className="hero-photo">
             <img
-              ref={posterRef}
               src={lunchFrameUrl(0)}
               width={FRAME_WIDTH}
               height={FRAME_HEIGHT}
@@ -47,7 +44,7 @@ export function LunchPage() {
                 }
               }}
             />
-            <canvas ref={canvasRef} aria-hidden="true" />
+            <canvas ref={canvasRef} width={FRAME_WIDTH} height={FRAME_HEIGHT} aria-hidden="true" />
           </div>
           <div className="scene-shade" aria-hidden="true" />
 
@@ -76,10 +73,7 @@ export function LunchPage() {
 
       <section className="menu" id="todays-menu" tabIndex={-1} aria-labelledby="menu-title">
         <div className="shell">
-          <div className="menu-heading">
-            <h2 id="menu-title">Today’s Menu</h2>
-            <a className="menu-link" href="/office/request">Request office lunch</a>
-          </div>
+          <h2 id="menu-title">Today’s Menu</h2>
           <div className="menu-grid">
             {meals.map((meal) => (
               <article className="menu-card" key={meal.name}>
