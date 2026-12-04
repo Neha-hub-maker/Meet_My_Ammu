@@ -28,6 +28,23 @@ console before saving a fictional offer:
 window.addEventListener('assignment.created', (event) => console.log(event.detail));
 ```
 
-The event stays in the current tab and the demo costs ৳0. A future Make integration
-can relay the payload from a protected server endpoint that holds the webhook URL
-in a server-side secret. Use `eventId` as the deduplication key.
+## Local Make relay
+
+The public app emits events in the browser only. Forwarding runs from an operator
+terminal and reads the webhook destination from the Node process environment.
+`npm run test:assignment-events` saves fictional assignments and exercises the
+relay against a local receiver that returns a failure followed by an
+acknowledgement. It requires no webhook credentials and costs ৳0.
+
+For a Make smoke test, use a webhook scenario that only acknowledges receipt.
+Set `MAKE_ASSIGNMENT_WEBHOOK_URL` securely in the operator process environment.
+Save the fictional event's `detail` as JSON and pass it to the relay:
+
+```sh
+npm run relay:assignment-event < assignment-event.json
+```
+
+The relay prints a generic acknowledgement for a 2xx response. If the call
+fails, retry with the same JSON. The relay sends `eventId` in the body and as the
+`Idempotency-Key` header. Use that value for deduplication in Make. Saving the
+assignment and submitting the event are separate operations.

@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer as createHttpServer } from 'node:http';
 import { createServer } from 'vite';
 
 class DemoStorage {
@@ -21,6 +24,69 @@ class DemoStorage {
   }
 }
 
+async function callLocalRelay(payload, url) {
+  const relay = spawn(process.execPath, ['scripts/relay-assignment-event.mjs'], {
+    env: { ...process.env, MAKE_ASSIGNMENT_WEBHOOK_URL: url },
+    stdio: ['pipe', 'pipe', 'pipe'],
+  });
+  let output = '';
+  relay.stdout.on('data', (chunk) => { output += chunk; });
+  relay.stderr.on('data', (chunk) => { output += chunk; });
+  relay.stdin.end(JSON.stringify(payload));
+  const [status] = await once(relay, 'close');
+  return { status, output };
+}
+
+async function checkLocalRelay(event, checkSavedPlan, relayAssignmentEvent) {
+  const received = [];
+  const receiver = createHttpServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    received.push({
+      method: request.method,
+      contentType: request.headers['content-type'],
+      idempotencyKey: request.headers['idempotency-key'],
+      body: JSON.parse(Buffer.concat(chunks).toString()),
+    });
+    response.writeHead(received.length === 1 ? 503 : 200);
+    response.end('fictional acknowledgement body');
+  });
+
+  receiver.listen(0, '127.0.0.1');
+  await once(receiver, 'listening');
+  const url = `http://127.0.0.1:${receiver.address().port}/fictional-webhook-token`;
+  try {
+    assert.equal(await relayAssignmentEvent({ ...event, workEmail: 'buyer@example.test' }, url), 'invalid-payload');
+    assert.equal(await relayAssignmentEvent({ ...event, eventId: 'wrong-id' }, url), 'invalid-payload');
+    assert.equal(await relayAssignmentEvent({ ...event, readyBy: '2026-02-30T12:30:00+06:00' }, url), 'invalid-payload');
+    assert.equal(await relayAssignmentEvent(event, undefined), 'missing-webhook');
+    assert.equal(await relayAssignmentEvent(event, 'http://example.test'), 'invalid-webhook');
+    assert.equal(received.length, 0);
+
+    const failed = await callLocalRelay(event, url);
+    assert.equal(failed.status, 1);
+    assert.match(failed.output, /Retry with the same payload and eventId/);
+    await checkSavedPlan();
+
+    const retried = await callLocalRelay(event, url);
+    assert.equal(retried.status, 0);
+    assert.match(retried.output, /Webhook acknowledged/);
+    await checkSavedPlan();
+    assert.equal(received.length, 2);
+    assert.deepEqual(received[0], {
+      method: 'POST',
+      contentType: 'application/json',
+      idempotencyKey: event.eventId,
+      body: event,
+    });
+    assert.deepEqual(received[1], received[0]);
+    assert.ok(!/fictional-webhook-token|fictional acknowledgement body/.test(failed.output + retried.output));
+    console.log('Local relay checks passed (rejected invalid payloads, 503, retry with the same event ID, 200).');
+  } finally {
+    await new Promise((resolve, reject) => receiver.close((error) => error ? reject(error) : resolve()));
+  }
+}
+
 const server = await createServer({
   configFile: false,
   cacheDir: 'node_modules/.vite-assignment-events',
@@ -31,6 +97,7 @@ try {
   const { trialLunchStorage } = await server.ssrLoadModule('/src/officeLunchStorage.ts');
   const { findBackup, proposePlan } = await server.ssrLoadModule('/src/coordinatorMatching.ts');
   const { LUNCH_WINDOWS, SERVICE_AREA } = await server.ssrLoadModule('/src/trialLunchMenu.ts');
+  const { relayAssignmentEvent } = await server.ssrLoadModule('/server/makeAssignmentRelay.ts');
   const storage = new DemoStorage();
   globalThis.window = Object.assign(new EventTarget(), { localStorage: storage });
   // Exercise the browser fallback without depending on Node's Web Locks implementation.
@@ -120,6 +187,9 @@ try {
   assert.equal(attempts, 4);
 
   console.log('Assignment event checks passed.');
+  await checkLocalRelay(events[4].detail, async () => {
+    assert.deepEqual((await trialLunchStorage.get(reference)).plan, replaced.plan);
+  }, relayAssignmentEvent);
   console.log(JSON.stringify(events[4].detail, null, 2));
 } finally {
   await server.close();

@@ -2,10 +2,10 @@ import type { TrialLunchRequest } from './officeLunchStorage';
 import { assignmentReadyBy, LUNCH_TIME_ZONE } from './trialLunchMenu';
 import type { TrialDish } from './trialLunchMenu';
 
-const EVENT_TYPE = 'assignment.created';
+export const ASSIGNMENT_CREATED = 'assignment.created';
 
-interface AssignmentCreatedEvent {
-  type: typeof EVENT_TYPE;
+export interface AssignmentCreatedEvent {
+  type: typeof ASSIGNMENT_CREATED;
   eventId: string;
   assignmentId: string;
   dish: TrialDish;
@@ -24,15 +24,15 @@ export function publishNewAssignmentEvents(previous: TrialLunchRequest, saved: T
       if (!readyBy) throw new Error('Assignment ready-by time is unavailable');
 
       const detail: AssignmentCreatedEvent = {
-        type: EVENT_TYPE,
-        eventId: `${EVENT_TYPE}:${offer.id}`,
+        type: ASSIGNMENT_CREATED,
+        eventId: `${ASSIGNMENT_CREATED}:${offer.id}`,
         assignmentId: offer.id,
         dish: offer.dish,
         portions: offer.portions,
         readyBy,
         timeZone: LUNCH_TIME_ZONE,
       };
-      window.dispatchEvent(new CustomEvent(EVENT_TYPE, { detail }));
+      window.dispatchEvent(new CustomEvent(ASSIGNMENT_CREATED, { detail }));
     } catch {
       // The assignment write already succeeded. Keep publishing the other offers.
       console.warn('A saved assignment could not publish its local notification event.');
