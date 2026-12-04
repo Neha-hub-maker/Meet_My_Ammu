@@ -30,37 +30,43 @@ export function LunchPage() {
     <main>
       <section className="lunch-story" ref={storyRef}>
         <div className="hero-stage" ref={stageRef}>
-          <div className="hero-header shell">
-            <span className="wordmark">Meet_My_Ammu</span>
+          <div className="scene-light" aria-hidden="true" />
+          <div className="hero-photo">
+            <img
+              src={lunchFrameUrl(0)}
+              width={FRAME_WIDTH}
+              height={FRAME_HEIGHT}
+              alt="A plate of warm rice with herbs and red chilli"
+              fetchPriority="high"
+              onError={({ currentTarget }) => {
+                if (currentTarget.getAttribute('src') === lunchFrameUrl(0)) {
+                  currentTarget.src = lunchFrameUrl(1);
+                }
+              }}
+            />
+            <canvas ref={canvasRef} width={FRAME_WIDTH} height={FRAME_HEIGHT} aria-hidden="true" />
           </div>
+          <div className="scene-shade" aria-hidden="true" />
 
-          <div className="hero-layout shell">
-            <div className="hero-copy">
-              <h1>Lunch feels<br className="desktop-break" /> like <em>home.</em></h1>
-              <p>Home-cooked lunches from Ammu’s kitchen.</p>
-              <a className="menu-link" href="#todays-menu">
-                See today’s menu <span className="down-arrow" aria-hidden="true" />
-              </a>
-              <div className="scroll-cue" aria-hidden="true">
-                <span className="scroll-cue-icon"><span className="down-arrow" /></span> Scroll to explore
-              </div>
-            </div>
+          <header className="hero-header">
+            <span className="wordmark">Meet_My_Ammu</span>
+            <a className="menu-link" href="#todays-menu">
+              See today’s menu <span className="down-arrow" aria-hidden="true" />
+            </a>
+          </header>
 
-            <div className="hero-photo">
-              <img
-                src={lunchFrameUrl(0)}
-                width={FRAME_WIDTH}
-                height={FRAME_HEIGHT}
-                alt="A plate of warm rice with herbs and red chilli"
-                fetchPriority="high"
-                onError={({ currentTarget }) => {
-                  if (currentTarget.getAttribute('src') === lunchFrameUrl(0)) {
-                    currentTarget.src = lunchFrameUrl(1);
-                  }
-                }}
-              />
-              <canvas ref={canvasRef} width={FRAME_WIDTH} height={FRAME_HEIGHT} aria-hidden="true" />
-            </div>
+          <div className="hero-copy hero-copy--opening">
+            <h1>Lunch feels <em>like home.</em></h1>
+            <p>Home-cooked lunches from Ammu’s kitchen.</p>
+          </div>
+          <div className="hero-copy hero-copy--pullback">
+            <h2>Made to <em>linger.</em></h2>
+            <p>Creamy paneer, flaky paratha.</p>
+          </div>
+          <div className="scroll-cue" aria-hidden="true">
+            <span className="down-arrow" />
+            <span>Scroll to explore</span>
+            <span className="scroll-track" />
           </div>
         </div>
       </section>

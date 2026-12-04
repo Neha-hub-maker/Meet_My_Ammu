@@ -5,8 +5,11 @@ const CLIP_LENGTH = 48;
 const RICE_END = CLIP_LENGTH - 1;
 const PANEER_START = CLIP_LENGTH;
 export const FINAL_LUNCH_FRAME = CLIP_LENGTH * 2 - 1;
-const FADE_START = 0.46;
-const FADE_END = 0.53;
+const RICE_SETTLE = 0.42;
+const DIP_START = 0.442;
+const DISH_CHANGE = 0.474;
+const DIP_END = 0.506;
+const PANEER_SETTLE = 0.86;
 const CACHE_LIMIT = 24;
 const LOAD_LIMIT = 5;
 
@@ -16,18 +19,34 @@ export function lunchFrameUrl(index: number) {
   return `${import.meta.env.BASE_URL}media/lunch/${clip}/${number}.webp`;
 }
 
-type Selection = { frame: number; fade: number };
+function within(progress: number, start: number, end: number) {
+  return Math.min(1, Math.max(0, (progress - start) / (end - start)));
+}
 
-function selectFrame(progress: number): Selection {
-  if (progress <= FADE_START) {
-    return { frame: Math.round(progress / FADE_START * RICE_END), fade: 0 };
-  }
-  if (progress < FADE_END) {
-    const fraction = (progress - FADE_START) / (FADE_END - FADE_START);
-    return { frame: RICE_END, fade: fraction * fraction * (3 - 2 * fraction) };
-  }
-  const paneerProgress = (progress - FADE_END) / (1 - FADE_END);
-  return { frame: PANEER_START + Math.round(paneerProgress * (CLIP_LENGTH - 1)), fade: 0 };
+function ease(progress: number, start: number, end: number) {
+  const amount = within(progress, start, end);
+  return amount * amount * (3 - 2 * amount);
+}
+
+function selectFrame(progress: number) {
+  return progress < DISH_CHANGE
+    ? Math.round(within(progress, 0, RICE_SETTLE) * RICE_END)
+    : PANEER_START + Math.round(within(progress, DIP_END, PANEER_SETTLE) * RICE_END);
+}
+
+function composeScene(stage: HTMLElement, progress: number) {
+  const push = ease(progress, 0, RICE_SETTLE);
+  const pull = ease(progress, DIP_END, PANEER_SETTLE);
+  const dip = ease(progress, DIP_START, DISH_CHANGE) * (1 - ease(progress, DISH_CHANGE, DIP_END));
+  const handoff = ease(progress, 0.91, 1);
+
+  stage.style.setProperty('--scene-progress', String(progress));
+  stage.style.setProperty('--scene-pan', String(0.62 - 0.52 * push - 0.73 * pull));
+  stage.style.setProperty('--scene-scale', String(1 + 0.09 * (push - pull)));
+  stage.style.setProperty('--scene-dip', String(dip));
+  stage.style.setProperty('--opening-copy', String(1 - ease(progress, 0.05, 0.24)));
+  stage.style.setProperty('--pullback-copy', String(ease(progress, 0.62, 0.76) * (1 - handoff)));
+  stage.style.setProperty('--menu-handoff', String(handoff));
 }
 
 export function playLunchOnScroll(story: HTMLElement, stage: HTMLElement, canvas: HTMLCanvasElement) {
@@ -42,7 +61,8 @@ export function playLunchOnScroll(story: HTMLElement, stage: HTMLElement, canvas
   let disposed = false;
   let lastProgress = 0;
   let direction = 1;
-  let lastDraw: Selection = { frame: 0, fade: 0 };
+  let lastFrame = 0;
+  let lastComposition = -1;
 
   function schedule() {
     if (!request && !disposed && !motion.matches) request = window.requestAnimationFrame(update);
@@ -81,24 +101,18 @@ export function playLunchOnScroll(story: HTMLElement, stage: HTMLElement, canvas
     return image;
   }
 
-  function draw(selection: Selection) {
-    const { frame, fade } = selection;
-    if (frame === lastDraw.frame && fade === lastDraw.fade) return;
+  function draw(frame: number) {
+    if (frame === lastFrame) return true;
     if (frame === 0) {
       drawing.clearRect(0, 0, FRAME_WIDTH, FRAME_HEIGHT);
     } else {
       const image = cachedFrame(frame);
-      const overlay = fade > 0 ? cachedFrame(PANEER_START) : undefined;
-      if (!image || (fade > 0 && !overlay)) return;
+      if (!image) return false;
 
       drawing.drawImage(image, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-      if (overlay) {
-        drawing.globalAlpha = fade;
-        drawing.drawImage(overlay, 0, 0, FRAME_WIDTH, FRAME_HEIGHT);
-        drawing.globalAlpha = 1;
-      }
     }
-    lastDraw = selection;
+    lastFrame = frame;
+    return true;
   }
 
   function update() {
@@ -110,14 +124,14 @@ export function playLunchOnScroll(story: HTMLElement, stage: HTMLElement, canvas
     if (progress !== lastProgress) direction = progress > lastProgress ? 1 : -1;
     lastProgress = progress;
 
-    const selection = selectFrame(progress);
-    draw(selection);
-    const { frame, fade } = selection;
-    const upcoming = [frame, frame + direction, frame + 2 * direction];
-    if (fade > 0 || progress < FADE_END) upcoming.push(PANEER_START, RICE_END);
-    if (progress > FADE_START - 0.12 && progress < FADE_END) {
-      upcoming.push(PANEER_START + 1, PANEER_START + 2, PANEER_START + 3);
+    const frame = selectFrame(progress);
+    if (draw(frame) && progress !== lastComposition) {
+      composeScene(stage, progress);
+      lastComposition = progress;
     }
+    const upcoming = [frame, frame + direction, frame + 2 * direction];
+    if (progress < DIP_END + 0.12) upcoming.push(PANEER_START, RICE_END);
+    if (progress > DIP_START - 0.12 && progress < DIP_END) upcoming.push(PANEER_START + 1, PANEER_START + 2);
     for (const offset of [3, 4, 5, 6, -1, -2, -3]) upcoming.push(frame + offset * direction);
     loadFrames(upcoming);
   }
