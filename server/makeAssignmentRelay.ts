@@ -53,7 +53,7 @@ export async function relayAssignmentEvent(input: unknown, configuredUrl: string
       headers: { 'Content-Type': 'application/json', 'Idempotency-Key': input.eventId },
       body: JSON.stringify(input, PAYLOAD_FIELDS),
       redirect: 'manual',
-      signal: AbortSignal.timeout(5_000),
+      signal: AbortSignal.timeout(15_000),
     });
     void response.body?.cancel().catch(() => {});
     return response.ok ? 'acknowledged' : 'upstream-failed';
