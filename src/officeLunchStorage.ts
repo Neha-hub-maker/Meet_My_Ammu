@@ -1,3 +1,4 @@
+import { publishNewAssignmentEvents } from './assignmentEvents';
 import { DEMO_BDT_PER_PORTION, findBackup, proposePlan } from './coordinatorMatching';
 import type { AssignmentOffer, AssignmentResponse, CookMatch, DishAssignment, ProposedPlan, RecordedPlan } from './coordinatorMatching';
 import { advanceFulfillment, CONFIRMED_STATUS, DELIVERED_STATUS, isFulfillmentStatus, PICKED_UP_STATUS, readFulfillment } from './fulfillment';
@@ -163,14 +164,21 @@ function readRequests(storage: Storage) {
   return requests.sort((a, b) => b.savedAt.localeCompare(a.savedAt) || a.reference.localeCompare(b.reference));
 }
 
-async function updateRequest(reference: string, update: (request: TrialLunchRequest, storage: Storage) => TrialLunchRequest) {
+async function updateRequest(
+  reference: string,
+  update: (request: TrialLunchRequest, storage: Storage) => TrialLunchRequest,
+  afterSave?: (previous: TrialLunchRequest, saved: TrialLunchRequest) => void,
+) {
   function write() {
     const storage = window.localStorage;
     const key = PREFIX + reference;
     const request = readRequest(storage.getItem(key));
     if (!request || request.reference !== reference) throw new Error('Request unavailable');
     const updated = update(request, storage);
-    if (updated !== request) storage.setItem(key, JSON.stringify(updated));
+    if (updated !== request) {
+      storage.setItem(key, JSON.stringify(updated));
+      afterSave?.(request, updated);
+    }
     return updated;
   }
 
@@ -231,7 +239,7 @@ export const trialLunchStorage: TrialLunchStorage = {
           chickenBackup: currentPlan.chickenBackup,
         },
       };
-    });
+    }, publishNewAssignmentEvents);
   },
 
   async cookEarnings(cookId) {
@@ -289,7 +297,7 @@ export const trialLunchStorage: TrialLunchStorage = {
         assignments: [...request.plan.assignments, newOffer(reference, request.plan.assignments.length, backup)],
       };
       return { ...request, plan, status: orderStatus(plan) };
-    });
+    }, publishNewAssignmentEvents);
   },
 
   async fulfillmentOrders() {
