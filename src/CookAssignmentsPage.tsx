@@ -3,7 +3,7 @@ import { DEMO_BDT_PER_PORTION, DEMO_COOKS, RESPONSE_LABELS } from './coordinator
 import type { AssignmentOffer, AssignmentResponse } from './coordinatorMatching';
 import { trialLunchStorage } from './officeLunchStorage';
 import type { CookAssignment } from './officeLunchStorage';
-import { LUNCH_WINDOWS } from './trialLunchMenu';
+import { assignmentReadyBy, LUNCH_TIME_ZONE } from './trialLunchMenu';
 import { BANGLA_DISHES, LANGUAGES, useCookLanguage } from './cookLanguage';
 import type { Language } from './cookLanguage';
 import './cookAssignments.css';
@@ -37,18 +37,14 @@ const COPY = {
 function formatters(locale: string) {
   return {
     numbers: new Intl.NumberFormat(locale),
-    readyTime: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Dhaka' }),
+    readyTime: new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: LUNCH_TIME_ZONE }),
   };
 }
 
 const FORMATS = { en: formatters('en-GB'), bn: formatters('bn-BD') };
-const [early, midday, late] = LUNCH_WINDOWS;
-const READY_BY: Record<string, string> = { [early]: '12:00', [midday]: '12:30', [late]: '13:00' };
-
 function readyBy({ deliveryDate, deliveryWindow }: CookAssignment, formatter: Intl.DateTimeFormat) {
-  const clock = READY_BY[deliveryWindow];
-  const date = new Date(`${deliveryDate}T${clock}:00+06:00`);
-  return clock && Number.isFinite(date.getTime()) ? formatter.format(date) : `${deliveryDate} · ${deliveryWindow}`;
+  const timestamp = assignmentReadyBy(deliveryDate, deliveryWindow);
+  return timestamp ? formatter.format(new Date(timestamp)) : `${deliveryDate} · ${deliveryWindow}`;
 }
 
 function AssignmentCard({ assignment, cookId, language }: { assignment: CookAssignment; cookId: string; language: Language }) {
