@@ -22,7 +22,6 @@ if (path === '/office/request') {
   document.title = 'Coordinator dashboard | Meet_My_Ammu';
 } else if (path === '/cook/assignments') {
   Page = CookAssignmentsPage;
-  document.title = 'রান্নার কাজ | Meet_My_Ammu';
 }
 
 createRoot(root).render(
