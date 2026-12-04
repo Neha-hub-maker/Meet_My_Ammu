@@ -2,6 +2,7 @@
   "rewrites": [
     { "source": "/office/request", "destination": "/index.html" },
     { "source": "/coordinator", "destination": "/index.html" },
-    { "source": "/cook/assignments", "destination": "/index.html" }
+    { "source": "/cook/assignments", "destination": "/index.html" },
+    { "source": "/fulfillment", "destination": "/index.html" }
   ]
 }
