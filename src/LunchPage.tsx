@@ -76,7 +76,10 @@ export function LunchPage() {
 
       <section className="menu" id="todays-menu" tabIndex={-1} aria-labelledby="menu-title">
         <div className="shell">
-          <h2 id="menu-title">Today’s Menu</h2>
+          <div className="menu-heading">
+            <h2 id="menu-title">Today’s Menu</h2>
+            <a className="menu-link" href="/office/request">Request office lunch</a>
+          </div>
           <div className="menu-grid">
             {meals.map((meal) => (
               <article className="menu-card" key={meal.name}>

@@ -267,8 +267,16 @@ h3 {
   outline-offset: -0.3rem;
 }
 
-.menu h2 {
+.menu-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
   margin-bottom: clamp(1.35rem, 4vw, 2.75rem);
+}
+
+.menu h2 {
   color: var(--cream);
   font-size: clamp(2.9rem, 7vw, 5.7rem);
   line-height: 1;
