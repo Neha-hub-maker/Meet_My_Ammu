@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { findBackup, proposePlan, RESPONSE_LABELS } from './coordinatorMatching';
 import type { DishAssignment, ProposedPlan, RecordedPlan, SavedPlan } from './coordinatorMatching';
-import { ACCEPTANCE_STATUS, AssignmentPlanChangedError, trialLunchStorage } from './officeLunchStorage';
+import { ACCEPTANCE_STATUS, AssignmentPlanChangedError, fulfillmentOrder, trialLunchStorage } from './officeLunchStorage';
+import { countIssue } from './fulfillment';
+import { FulfillmentTimeline } from './FulfillmentTimeline';
 import type { TrialLunchRequest } from './officeLunchStorage';
 import { TRIAL_DISHES } from './trialLunchMenu';
 import './coordinator.css';
@@ -136,6 +138,8 @@ function RequestDetail({ request, requests, onLoad, onSave }: {
   const [error, setError] = useState('');
   const plan = request.plan ?? proposal;
   const shortages = request.plan ? [] : proposal?.shortages ?? [];
+  const handoff = fulfillmentOrder(request);
+  const issue = handoff && countIssue(handoff);
 
   useEffect(() => { heading.current?.focus(); }, []);
 
@@ -206,6 +210,13 @@ function RequestDetail({ request, requests, onLoad, onSave }: {
       <p className="coordinator-status" role="status">{request.status}</p>
       <RequestSlot request={request} />
       {error && <p className="office-alert" role="alert">{error}</p>}
+      {handoff && (
+        <section className="coordinator-handoff" aria-label="Fulfillment">
+          {issue && <p className="office-alert" role="alert">{issue}</p>}
+          <a className="office-button coordinator-link" href={`/fulfillment?ref=${encodeURIComponent(handoff.reference)}`}>Open fulfillment</a>
+          <FulfillmentTimeline order={handoff} />
+        </section>
+      )}
 
       {!request.plan && (
         <button className="office-button" type="button" disabled={action !== null} onClick={generate}>

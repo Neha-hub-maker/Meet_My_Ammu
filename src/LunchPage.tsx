@@ -59,6 +59,7 @@ export function LunchPage() {
               </a>
               <a className="hero-demo-link" href="/coordinator">Coordinator demo</a>
               <a className="hero-demo-link" href="/cook/assignments">Cook demo</a>
+              <a className="hero-demo-link" href="/fulfillment">Delivery demo</a>
             </nav>
           </header>
 

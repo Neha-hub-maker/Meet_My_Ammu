@@ -1,5 +1,7 @@
 import { findBackup, proposePlan } from './coordinatorMatching';
 import type { AssignmentOffer, AssignmentResponse, CookMatch, DishAssignment, ProposedPlan, RecordedPlan } from './coordinatorMatching';
+import { advanceFulfillment, CONFIRMED_STATUS, DELIVERED_STATUS, isFulfillmentStatus, PICKED_UP_STATUS, readFulfillment } from './fulfillment';
+import type { FulfillmentAction, FulfillmentEvent, FulfillmentOrder, FulfillmentStatus } from './fulfillment';
 import { TRIAL_DISHES, TRIAL_MENU } from './trialLunchMenu';
 import type { TrialDish } from './trialLunchMenu';
 
@@ -7,7 +9,7 @@ export const DEMO_PRICE_PER_MEAL = 180;
 export const REVIEW_STATUS = 'Awaiting coordinator review';
 export const ACCEPTANCE_STATUS = 'Awaiting cook acceptance';
 export const REASSIGNMENT_STATUS = 'Needs reassignment';
-export const CONFIRMED_STATUS = 'Confirmed';
+export { CONFIRMED_STATUS } from './fulfillment';
 
 export interface TrialLunchInput {
   officeName: string;
@@ -24,13 +26,14 @@ export interface TrialLunchReceipt {
   reference: string;
   savedAt: string;
   quotedTotal: number;
-  status: typeof REVIEW_STATUS | typeof ACCEPTANCE_STATUS | typeof REASSIGNMENT_STATUS | typeof CONFIRMED_STATUS;
+  status: typeof REVIEW_STATUS | typeof ACCEPTANCE_STATUS | typeof REASSIGNMENT_STATUS | FulfillmentStatus;
 }
 
 export interface TrialLunchRequest extends TrialLunchInput, TrialLunchReceipt {
   menu: string;
   pricePerMeal: number;
   plan?: RecordedPlan;
+  fulfillment?: FulfillmentEvent[];
 }
 
 export interface CookAssignment {
@@ -50,6 +53,8 @@ export interface TrialLunchStorage {
   cookAssignments(cookId: string): Promise<CookAssignment[]>;
   respond(reference: string, offerId: string, cookId: string, response: AssignmentResponse): Promise<AssignmentOffer>;
   offerBackup(reference: string, dish: TrialDish, cookId: string): Promise<TrialLunchRequest>;
+  fulfillmentOrders(): Promise<FulfillmentOrder[]>;
+  saveFulfillment(reference: string, action: FulfillmentAction): Promise<FulfillmentOrder>;
 }
 
 const PREFIX = 'meet-my-ammu.office-lunch.v1.';
@@ -104,13 +109,31 @@ function readRequest(value: string | null): TrialLunchRequest | null {
         request.workEmail, request.deliveryDate, request.deliveryWindow, request.deliveryNotes, request.menu]
         .every((field) => typeof field === 'string')) return null;
 
-    if (request.status === REVIEW_STATUS && request.plan === undefined) return request as TrialLunchRequest;
+    if (request.status === REVIEW_STATUS && request.plan === undefined && request.fulfillment === undefined) {
+      return request as TrialLunchRequest;
+    }
     const plan = readPlan(request.reference, request.plan, request.mealCount);
-    if (plan) return { ...request, plan, status: orderStatus(plan) } as TrialLunchRequest;
+    if (plan) {
+      const status = orderStatus(plan);
+      if (request.fulfillment === undefined) return { ...request, plan, status } as TrialLunchRequest;
+      if (status === CONFIRMED_STATUS && Array.isArray(request.fulfillment)) {
+        const progress = readFulfillment(request.fulfillment, request.mealCount);
+        if (progress) return { ...request, plan, status: progress.status } as TrialLunchRequest;
+      }
+    }
   } catch {
     // Ignore unreadable demo records when restoring the latest confirmation.
   }
   return null;
+}
+
+export function fulfillmentOrder(request: TrialLunchRequest): FulfillmentOrder | null {
+  const { reference, mealCount, deliveryDate, deliveryWindow, status } = request;
+  if (!isFulfillmentStatus(status)) return null;
+  const confirmedAt = request.plan?.assignments.filter((offer) => offer.response === 'accepted')
+    .flatMap((offer) => offer.respondedAt && Number.isFinite(Date.parse(offer.respondedAt)) ? [offer.respondedAt] : [])
+    .sort().at(-1);
+  return { reference, mealCount, deliveryDate, deliveryWindow, status, confirmedAt, events: request.fulfillment ?? [] };
 }
 
 function readRequests(storage: Storage) {
@@ -230,5 +253,35 @@ export const trialLunchStorage: TrialLunchStorage = {
       };
       return { ...request, plan, status: orderStatus(plan) };
     });
+  },
+
+  async fulfillmentOrders() {
+    return readRequests(window.localStorage).flatMap((request) => {
+      const order = fulfillmentOrder(request);
+      return order ? [order] : [];
+    });
+  },
+
+  async saveFulfillment(reference, action) {
+    const saved = await updateRequest(reference, (request) => {
+      const order = fulfillmentOrder(request);
+      const progress = order && readFulfillment(order.events, order.mealCount);
+      if (!order || !progress) throw new Error('This order is not ready for fulfillment.');
+
+      const { status, boxCount } = progress;
+      if ((action.type === 'pack' && action.boxCount === boxCount)
+        || (action.type === 'pickup' && (status === PICKED_UP_STATUS || status === DELIVERED_STATUS))
+        || (action.type === 'deliver' && status === DELIVERED_STATUS)) return request;
+
+      const next = advanceFulfillment(progress, action, order.mealCount);
+      if (!next) throw new Error('This action is unavailable at the current handoff stage.');
+      return {
+        ...request, status: next.status,
+        fulfillment: [...order.events, { ...action, at: new Date().toISOString() }],
+      };
+    });
+    const order = fulfillmentOrder(saved);
+    if (!order) throw new Error('Order unavailable');
+    return order;
   },
 };

@@ -180,8 +180,10 @@ body {
   }
 
   .hero-nav {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: start;
     width: 100%;
-    justify-content: space-between;
   }
 }
 

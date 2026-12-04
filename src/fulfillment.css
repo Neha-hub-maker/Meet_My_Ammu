@@ -1,0 +1,76 @@
+.fulfillment-picker {
+  max-width: 27rem;
+  margin-bottom: 1.15rem;
+}
+
+.fulfillment-layout {
+  display: grid;
+  align-items: start;
+  gap: 1.15rem;
+}
+
+.fulfillment-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+  margin-bottom: 1.25rem;
+}
+
+.fulfillment-controls p:not(.office-hint, .office-field-error) {
+  line-height: 1.5;
+}
+
+.fulfillment-controls form .office-button,
+.fulfillment-order .fulfillment-issue {
+  margin-top: 1rem;
+}
+
+.fulfillment-order .office-summary > div:first-child {
+  grid-template-columns: 1fr;
+  gap: 0.25rem;
+}
+
+.fulfillment-order .office-summary > div:first-child dd {
+  text-align: start;
+}
+
+.fulfillment-history {
+  margin-top: 1rem;
+}
+
+.fulfillment-record .fulfillment-history {
+  margin-top: 0;
+}
+
+.fulfillment-history h3 {
+  font-size: 1.45rem;
+}
+
+.fulfillment-history ol {
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-left: 2px solid var(--office-border);
+}
+
+.fulfillment-history li {
+  display: grid;
+  gap: 0.18rem;
+  padding: 0.28rem 0.75rem 0.65rem;
+  font-size: 0.9rem;
+}
+
+.fulfillment-history time {
+  color: var(--office-muted);
+  font-size: 0.8rem;
+}
+
+.coordinator-handoff {
+  margin-block: 1.2rem;
+}
+
+@media (min-width: 48rem) {
+  .fulfillment-layout {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+}
