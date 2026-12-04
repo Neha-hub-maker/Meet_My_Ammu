@@ -3,12 +3,17 @@ import { CONFIRMED_STATUS, countIssue, DELIVERED_STATUS, DEMO_PICKUP_POINT, PACK
 import type { FulfillmentAction, FulfillmentOrder } from './fulfillment';
 import { FulfillmentTimeline } from './FulfillmentTimeline';
 import { trialLunchStorage } from './officeLunchStorage';
+import { isOfficeDemo, officeDemoHref } from './officeDemo';
 
 const ROLES = ['Team lead', 'Rider', 'Office recipient'] as const;
 type Role = (typeof ROLES)[number];
 const deliveryDate = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
 
-function OrderHandoff({ order, onSave }: { order: FulfillmentOrder; onSave: (order: FulfillmentOrder) => void }) {
+function OrderHandoff({ order, guided, onSave }: {
+  order: FulfillmentOrder;
+  guided: boolean;
+  onSave: (order: FulfillmentOrder) => void;
+}) {
   const progress = readFulfillment(order.events, order.mealCount);
   const [role, setRole] = useState<Role>('Team lead');
   const [count, setCount] = useState(progress?.boxCount?.toString() ?? '');
@@ -61,6 +66,10 @@ function OrderHandoff({ order, onSave }: { order: FulfillmentOrder; onSave: (ord
               onClick={() => setRole(option)}>{option}</button>
           ))}
         </div>
+        {guided && order.status === PACKED_STATUS && role !== 'Rider' &&
+          <p>Next, choose <strong>Rider</strong> to confirm pickup.</p>}
+        {guided && order.status === PICKED_UP_STATUS && role !== 'Office recipient' &&
+          <p>Next, choose <strong>Office recipient</strong> to confirm receipt.</p>}
 
         {saveError && <p className="office-alert" role="alert">The handoff couldn’t be saved. Refresh to check the current status, then try again.</p>}
         {role === 'Team lead' && (order.status === CONFIRMED_STATUS ? (
@@ -82,6 +91,8 @@ function OrderHandoff({ order, onSave }: { order: FulfillmentOrder; onSave: (ord
                   setCountError(false);
                 }} />
               <p id="pack-count-hint" className="office-hint">Record {order.mealCount} boxes to mark the order Packed.</p>
+              {guided && order.mealCount === 50 && progress?.boxCount === null &&
+                <p className="office-hint">To try the packing check, enter 49 and select Save count issue. Then correct the count to 50.</p>}
               {countError && <p id="pack-count-error" className="office-field-error">Enter a whole number of boxes, 0 or more.</p>}
             </div>
             <button className="office-button" type="submit" disabled={saving}>
@@ -111,6 +122,11 @@ function OrderHandoff({ order, onSave }: { order: FulfillmentOrder; onSave: (ord
               onClick={() => void save({ type: 'deliver' })}>Confirm receipt</button>
           </>
         ))}
+        {guided && order.status === DELIVERED_STATUS && (
+          <a className="office-button office-button-link office-demo-next" href={officeDemoHref('/office/track', order.reference)}>
+            Track this request
+          </a>
+        )}
       </section>
 
       <section className="office-panel fulfillment-record" aria-label="Handoff history">
@@ -121,6 +137,7 @@ function OrderHandoff({ order, onSave }: { order: FulfillmentOrder; onSave: (ord
 }
 
 export function FulfillmentPage() {
+  const guided = isOfficeDemo();
   const [orders, setOrders] = useState<FulfillmentOrder[] | null>(null);
   const [readError, setReadError] = useState(false);
   const [reference, setReference] = useState(() => new URLSearchParams(window.location.search).get('ref'));
@@ -148,7 +165,7 @@ export function FulfillmentPage() {
         <div className="office-intro">
           <h1>Packing & delivery</h1>
           <p>Record the lunch handoff from packed boxes to office receipt.</p>
-          <span className="office-storage-notice">Same-device demo · This browser only</span>
+          {!guided && <span className="office-storage-notice">Same-device demo · This browser only</span>}
         </div>
 
         {readError ? <p className="office-alert" role="alert">Orders couldn’t be loaded from this browser. Refresh to try again.</p>
@@ -157,7 +174,7 @@ export function FulfillmentPage() {
               <section className="office-panel">
                 <h2>No confirmed orders yet</h2>
                 <p>Orders become available for packing once every dish is accepted.</p>
-                <a className="office-button coordinator-link" href="/coordinator">Open coordinator demo</a>
+                <a className="office-button coordinator-link" href={guided ? officeDemoHref('/coordinator', reference ?? undefined) : '/coordinator'}>Open coordinator demo</a>
               </section>
             ) : (
               <>
@@ -174,7 +191,7 @@ export function FulfillmentPage() {
                     {orders.map((order) => <option key={order.reference} value={order.reference}>{order.reference}</option>)}
                   </select>
                 </div>
-                {selected ? <OrderHandoff key={selected.reference} order={selected} onSave={(saved) => {
+                {selected ? <OrderHandoff key={selected.reference} order={selected} guided={guided} onSave={(saved) => {
                   setOrders((current) => current?.map((order) => order.reference === saved.reference ? saved : order) ?? null);
                 }} /> : <p role="status">This reference is unavailable for fulfillment. Choose an order to continue.</p>}
               </>
