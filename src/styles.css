@@ -117,6 +117,26 @@ body {
   letter-spacing: -0.045em;
 }
 
+.hero-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem clamp(0.7rem, 2vw, 1.5rem);
+}
+
+.hero-demo-link {
+  display: inline-flex;
+  min-height: 2.75rem;
+  align-items: center;
+  padding-inline: 0.3rem;
+  color: var(--cream);
+  font-size: clamp(0.75rem, 1.05vw, 0.9rem);
+  font-weight: 650;
+  text-decoration-color: var(--honey);
+  text-underline-offset: 0.24em;
+  text-shadow: 0 1px 4px var(--scene-base), 0 0 6px var(--scene-base);
+}
+
 .menu-link {
   display: inline-flex;
   min-height: 2.75rem;
@@ -137,9 +157,32 @@ body {
   background: #3b271d;
 }
 
-.menu-link:focus-visible {
+.menu-link--primary {
+  border-color: transparent;
+  background: var(--honey);
+  color: var(--scene-base);
+}
+
+.menu-link--primary:hover {
+  background: #ffdaab;
+}
+
+.menu-link:focus-visible,
+.hero-demo-link:focus-visible {
   outline: 2px solid var(--honey);
   outline-offset: 4px;
+}
+
+@media (max-width: 25rem) {
+  .hero-header {
+    flex-wrap: wrap;
+    gap: 0.35rem;
+  }
+
+  .hero-nav {
+    width: 100%;
+    justify-content: space-between;
+  }
 }
 
 .down-arrow {
