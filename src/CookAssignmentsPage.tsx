@@ -1,21 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { DEMO_COOKS, RESPONSE_LABELS } from './coordinatorMatching';
+import { DEMO_BDT_PER_PORTION, DEMO_COOKS, RESPONSE_LABELS } from './coordinatorMatching';
 import type { AssignmentOffer, AssignmentResponse } from './coordinatorMatching';
 import { trialLunchStorage } from './officeLunchStorage';
 import type { CookAssignment } from './officeLunchStorage';
 import { LUNCH_WINDOWS } from './trialLunchMenu';
+import { BANGLA_DISHES, LANGUAGES, useCookLanguage } from './cookLanguage';
+import type { Language } from './cookLanguage';
 import './cookAssignments.css';
 
-const BANGLA_DISHES = {
-  Rice: 'ভাত', 'Chicken curry': 'মুরগির তরকারি', Dal: 'ডাল', 'Fried vegetables': 'ভাজি',
-};
 const BANGLA_STATUSES: Record<AssignmentOffer['response'], string> = {
   pending: 'উত্তরের অপেক্ষায়', accepted: 'গৃহীত', declined: 'প্রত্যাখ্যাত',
 };
-const DEMO_BDT_PER_PORTION = 25;
-const LANGUAGE_KEY = 'meet-my-ammu.cook-language';
-const LANGUAGES = ['en', 'bn'] as const;
-type Language = (typeof LANGUAGES)[number];
 const COPY = {
   en: {
     heading: 'Cook assignments', back: 'Back to home', language: 'Language',
@@ -92,7 +87,7 @@ function AssignmentCard({ assignment, cookId, language }: { assignment: CookAssi
       <dl className="office-summary">
         <div><dt>{copy.portions}</dt><dd>{numbers.format(offer.portions)}</dd></div>
         <div><dt>{copy.ready}</dt><dd>{readyBy(assignment, readyTime)}</dd></div>
-        <div><dt>{copy.payout}</dt><dd>৳{numbers.format(offer.portions * DEMO_BDT_PER_PORTION)} <span lang="en">BDT</span></dd></div>
+        <div><dt>{copy.payout}</dt><dd>৳{numbers.format(offer.agreedAmountBdt ?? offer.portions * DEMO_BDT_PER_PORTION)} <span lang="en">BDT</span></dd></div>
         <div><dt>{copy.reference}</dt><dd lang="en">{assignment.requestReference}</dd></div>
       </dl>
       {error && <p className="office-alert" role="alert">{copy.saveError}</p>}
@@ -147,10 +142,7 @@ function CookAssignments({ cookId, language }: { cookId: string; language: Langu
 }
 
 export function CookAssignmentsPage() {
-  const [language, setLanguage] = useState<Language>(() => {
-    try { return window.localStorage.getItem(LANGUAGE_KEY) === 'bn' ? 'bn' : 'en'; }
-    catch { return 'en'; }
-  });
+  const { language, chooseLanguage } = useCookLanguage();
   const [cookId, setCookId] = useState(() => {
     const id = new URLSearchParams(window.location.search).get('cook');
     return DEMO_COOKS.find((cook) => cook.id === id)?.id ?? DEMO_COOKS[0].id;
@@ -168,12 +160,6 @@ export function CookAssignmentsPage() {
       document.title = previousTitle;
     };
   }, [language]);
-
-  function chooseLanguage(next: Language) {
-    setLanguage(next);
-    try { window.localStorage.setItem(LANGUAGE_KEY, next); }
-    catch { /* Keep the current selection usable when browser storage is unavailable. */ }
-  }
 
   return (
     <div className="office-page cook-page" lang={language}>
@@ -211,6 +197,9 @@ export function CookAssignmentsPage() {
             {DEMO_COOKS.map((cook) => <option value={cook.id} key={cook.id}>{language === 'bn' ? cook.banglaName : cook.name}</option>)}
           </select>
         </div>
+        <a className="office-button office-button-link cook-earnings-link" href={`/cook/earnings?cook=${encodeURIComponent(cookId)}`}>
+          {language === 'bn' ? 'আয়' : 'Earnings'}
+        </a>
         <CookAssignments key={cookId} cookId={cookId} language={language} />
       </main>
     </div>

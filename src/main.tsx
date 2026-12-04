@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { CoordinatorPage } from './CoordinatorPage';
+import { CookEarningsPage } from './CookEarningsPage';
 import { CookAssignmentsPage } from './CookAssignmentsPage';
 import { FulfillmentPage } from './FulfillmentPage';
 import { LunchPage } from './LunchPage';
@@ -27,6 +28,8 @@ if (path === '/office/request') {
   document.title = 'Coordinator dashboard | Meet_My_Ammu';
 } else if (path === '/cook/assignments') {
   Page = CookAssignmentsPage;
+} else if (path === '/cook/earnings') {
+  Page = CookEarningsPage;
 } else if (path === '/fulfillment') {
   Page = FulfillmentPage;
   document.title = 'Packing & delivery | Meet_My_Ammu';
