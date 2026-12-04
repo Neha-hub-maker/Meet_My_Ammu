@@ -6,6 +6,7 @@ import {
 import { DELIVERED_STATUS, isFulfillmentStatus } from './fulfillment';
 import type { TrialLunchInput, TrialLunchReceipt } from './officeLunchStorage';
 import { LUNCH_WINDOWS, SERVICE_AREA, TRIAL_MENU } from './trialLunchMenu';
+import { isOfficeDemo, officeDemoHref } from './officeDemo';
 import './officeLunch.css';
 
 const DEFAULT_FIELDS = {
@@ -28,6 +29,18 @@ function firstDeliveryDate() {
   const today = new Date(`${parts.get('year')}-${parts.get('month')}-${parts.get('day')}T00:00:00Z`);
   today.setUTCDate(today.getUTCDate() + 1);
   return today.toISOString().slice(0, 10);
+}
+
+function initialFields(guided: boolean): Fields {
+  if (!guided) return DEFAULT_FIELDS;
+  return {
+    ...DEFAULT_FIELDS,
+    officeName: 'Demo Office',
+    contactName: 'Demo Contact',
+    workEmail: 'lunch@example.test',
+    deliveryDate: firstDeliveryDate(),
+    deliveryWindow: LUNCH_WINDOWS[0],
+  };
 }
 
 function parseDeliveryDate(value: string) {
@@ -78,7 +91,8 @@ function Field({ name, label, error, hint, children }: PropsWithChildren<{
 }
 
 export function OfficeLunchPage() {
-  const [fields, setFields] = useState<Fields>(DEFAULT_FIELDS);
+  const guided = isOfficeDemo();
+  const [fields, setFields] = useState(() => initialFields(guided));
   const [validation, setValidation] = useState<Errors | null>(null);
   const [checking, setChecking] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -96,7 +110,11 @@ export function OfficeLunchPage() {
 
   useEffect(() => {
     let active = true;
-    void trialLunchStorage.latest().then((saved) => {
+    const reference = new URLSearchParams(window.location.search).get('ref');
+    const loadReceipt = guided
+      ? reference ? trialLunchStorage.get(reference) : Promise.resolve(null)
+      : trialLunchStorage.latest();
+    void loadReceipt.then((saved) => {
       if (active) setReceipt(saved);
     }, () => {
       if (active) setReadError(true);
@@ -104,7 +122,7 @@ export function OfficeLunchPage() {
       if (active) setChecking(false);
     });
     return () => { active = false; };
-  }, []);
+  }, [guided]);
 
   useEffect(() => {
     if (receipt && !checking) receiptHeading.current?.focus();
@@ -154,6 +172,7 @@ export function OfficeLunchPage() {
     try {
       pendingReference.current ??= makeReference();
       const saved = await trialLunchStorage.save(pendingReference.current, input);
+      if (guided) window.history.replaceState(null, '', officeDemoHref('/office/request', saved.reference));
       setReceipt(saved);
       setReadError(false);
     } catch {
@@ -166,7 +185,8 @@ export function OfficeLunchPage() {
 
   function reset() {
     pendingReference.current = null;
-    setFields(DEFAULT_FIELDS);
+    if (guided) window.history.replaceState(null, '', officeDemoHref('/office/request'));
+    setFields(initialFields(guided));
     setValidation(null);
     setReceipt(null);
     requestAnimationFrame(() => document.getElementById('officeName')?.focus());
@@ -193,18 +213,33 @@ export function OfficeLunchPage() {
             <p>{receipt.status === DELIVERED_STATUS ? 'The office recipient confirmed receipt.'
               : isFulfillmentStatus(receipt.status) ? 'Cooks have accepted every dish. Delivery is pending confirmation.'
                 : 'Cook capacity and delivery are pending confirmation.'}</p>
-            <p className="office-storage-notice">{trialLunchStorage.saveNotice}</p>
+            {!guided && <p className="office-storage-notice">{trialLunchStorage.saveNotice}</p>}
             <div className="office-receipt-actions">
-              <a className="office-button office-button-link" href={`/office/track?ref=${encodeURIComponent(receipt.reference)}`}>Track this request</a>
+              {guided && <a className="office-button office-button-link" href={officeDemoHref('/coordinator', receipt.reference)}>Open in coordinator</a>}
+              <a className="office-button office-button-link" href={guided ? officeDemoHref('/office/track', receipt.reference) : `/office/track?ref=${encodeURIComponent(receipt.reference)}`}>Track this request</a>
               <button className="office-button" type="button" onClick={reset}>Start another request</button>
             </div>
           </section>
         ) : (
           <>
             <div className="office-intro">
-              <h1>Request office lunch</h1>
-              <p>Schedule a trial lunch for your team. Use fictional office and contact details.</p>
-              <span className="office-storage-notice">{trialLunchStorage.modeLabel}</span>
+              <h1>{guided ? 'Office lunch demo' : 'Request office lunch'}</h1>
+              {guided ? (
+                <>
+                  <p>This demo uses fictional data saved in this browser. The form is ready with a sample 50-meal request.</p>
+                  <ol className="office-demo-steps">
+                    <li>Submit the request as the office.</li>
+                    <li>Generate and save the plan as the coordinator.</li>
+                    <li>Accept each dish as its assigned cook.</li>
+                    <li>Record packing, pickup and receipt, then check the tracker.</li>
+                  </ol>
+                </>
+              ) : (
+                <>
+                  <p>Schedule a trial lunch for your team. Use fictional office and contact details.</p>
+                  <span className="office-storage-notice">{trialLunchStorage.modeLabel}</span>
+                </>
+              )}
             </div>
             {readError && <p className="office-alert" role="alert">Saved requests couldn’t be loaded. You can still fill out the form and try saving.</p>}
 

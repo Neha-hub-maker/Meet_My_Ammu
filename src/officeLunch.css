@@ -60,6 +60,16 @@
   line-height: 1.5;
 }
 
+.office-demo-steps {
+  padding-inline-start: 1.35rem;
+  color: var(--office-muted);
+  line-height: 1.6;
+}
+
+.office-demo-next {
+  margin-top: 1.25rem;
+}
+
 .office-storage-notice {
   display: inline-block;
   padding: 0.4rem 0.65rem;

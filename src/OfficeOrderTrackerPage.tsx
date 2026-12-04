@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { isOfficeDemo } from './officeDemo';
 import { CONFIRMED_STATUS, PACKED_STATUS, PICKED_UP_STATUS, DELIVERED_STATUS, countIssue } from './fulfillment';
 import { fulfillmentOrder, trialLunchStorage } from './officeLunchStorage';
 import type { TrialLunchRequest } from './officeLunchStorage';
@@ -47,6 +48,7 @@ function OrderProgress({ request }: { request: TrialLunchRequest }) {
 }
 
 export function OfficeOrderTrackerPage() {
+  const guided = isOfficeDemo();
   const reference = new URLSearchParams(window.location.search).get('ref')?.trim() ?? '';
   const [request, setRequest] = useState<TrialLunchRequest | null>();
   const [readError, setReadError] = useState(false);
@@ -86,10 +88,11 @@ export function OfficeOrderTrackerPage() {
       <main className="office-shell office-main">
         <div className="office-intro">
           <h1>Track office lunch</h1>
-          <p>Enter the reference from your office lunch request.</p>
-          <span className="office-storage-notice">{trialLunchStorage.modeLabel}</span>
+          {(!guided || !reference) && <p>Enter the reference from your office lunch request.</p>}
+          {!guided && <span className="office-storage-notice">{trialLunchStorage.modeLabel}</span>}
         </div>
         <form className="office-panel order-tracker-search" action="/office/track">
+          {guided && <input type="hidden" name="demo" value="1" />}
           <div className="office-field">
             <label htmlFor="order-reference">Request reference</label>
             <input id="order-reference" name="ref" defaultValue={reference} required />

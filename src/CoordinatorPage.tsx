@@ -6,6 +6,7 @@ import { countIssue } from './fulfillment';
 import { FulfillmentTimeline } from './FulfillmentTimeline';
 import type { TrialLunchRequest } from './officeLunchStorage';
 import { TRIAL_DISHES } from './trialLunchMenu';
+import { isOfficeDemo, officeDemoHref } from './officeDemo';
 import './coordinator.css';
 
 const dateFormat = new Intl.DateTimeFormat('en-BD', { dateStyle: 'medium', timeZone: 'UTC' });
@@ -125,9 +126,10 @@ function SavedDishes({ request, plan, requests, busy, onOffer }: {
   );
 }
 
-function RequestDetail({ request, requests, onLoad, onSave }: {
+function RequestDetail({ request, requests, guided, onLoad, onSave }: {
   request: TrialLunchRequest;
   requests: TrialLunchRequest[];
+  guided: boolean;
   onLoad: (requests: TrialLunchRequest[]) => void;
   onSave: (request: TrialLunchRequest) => void;
 }) {
@@ -140,6 +142,7 @@ function RequestDetail({ request, requests, onLoad, onSave }: {
   const shortages = request.plan ? [] : proposal?.shortages ?? [];
   const handoff = fulfillmentOrder(request);
   const issue = handoff && countIssue(handoff);
+  const nextOffer = request.plan?.assignments.find((offer) => offer.response === 'pending');
 
   useEffect(() => { heading.current?.focus(); }, []);
 
@@ -213,7 +216,7 @@ function RequestDetail({ request, requests, onLoad, onSave }: {
       {handoff && (
         <section className="coordinator-handoff" aria-label="Fulfillment">
           {issue && <p className="office-alert" role="alert">{issue}</p>}
-          <a className="office-button coordinator-link" href={`/fulfillment?ref=${encodeURIComponent(handoff.reference)}`}>Open fulfillment</a>
+          <a className="office-button coordinator-link" href={guided ? officeDemoHref('/fulfillment', handoff.reference) : `/fulfillment?ref=${encodeURIComponent(handoff.reference)}`}>Open fulfillment</a>
           <FulfillmentTimeline order={handoff} />
         </section>
       )}
@@ -231,6 +234,11 @@ function RequestDetail({ request, requests, onLoad, onSave }: {
             <SavedDishes request={request} plan={request.plan} requests={requests} busy={action !== null} onOffer={offerBackup} />
           ) : <PlanDishes plan={plan} shortages={shortages} portions={request.mealCount} />}
           {shortages.length > 0 && <p className="coordinator-shortage" role="status">This request stays under review until every dish has a cook.</p>}
+          {guided && nextOffer && (
+            <a className="office-button coordinator-link" href={officeDemoHref('/cook/assignments', request.reference, nextOffer.cookId)}>
+              Open assignments for {nextOffer.cookName}
+            </a>
+          )}
           {!request.plan && (
             <button className="office-button" type="button" disabled={action !== null || shortages.length > 0} onClick={save}>
               {action === 'saving' ? 'Saving assignments…' : 'Save assignments'}
@@ -243,11 +251,12 @@ function RequestDetail({ request, requests, onLoad, onSave }: {
 }
 
 export function CoordinatorPage() {
+  const guided = isOfficeDemo();
   const [requests, setRequests] = useState<TrialLunchRequest[]>([]);
   const [checking, setChecking] = useState(true);
   const [readError, setReadError] = useState(false);
   const [loadAttempt, setLoadAttempt] = useState(0);
-  const [selectedReference, setSelectedReference] = useState<string | null>(null);
+  const [selectedReference, setSelectedReference] = useState(() => new URLSearchParams(window.location.search).get('ref'));
   const selected = requests.find((request) => request.reference === selectedReference);
 
   useEffect(() => {
@@ -275,7 +284,7 @@ export function CoordinatorPage() {
         <div className="office-intro">
           <h1>Coordinator dashboard</h1>
           <p>Review office lunch requests and propose assignments for the Mirpur 10 demo team.</p>
-          <span className="office-storage-notice">Same-device demo · This browser only</span>
+          {!guided && <span className="office-storage-notice">Same-device demo · This browser only</span>}
         </div>
 
         {checking ? <p role="status">Loading office requests…</p> : readError ? (
@@ -291,7 +300,7 @@ export function CoordinatorPage() {
           <section className="office-panel" aria-labelledby="requests-empty">
             <h2 id="requests-empty">No office requests yet</h2>
             <p>Submit a demo trial lunch request in this browser to start a plan.</p>
-            <a className="office-button coordinator-link" href="/office/request">Request office lunch</a>
+            <a className="office-button coordinator-link" href={guided ? officeDemoHref('/office/request') : '/office/request'}>Request office lunch</a>
           </section>
         ) : (
           <div className="coordinator-layout">
@@ -313,7 +322,7 @@ export function CoordinatorPage() {
               </ul>
             </section>
             {selected ? (
-              <RequestDetail key={selected.reference} request={selected} requests={requests} onLoad={setRequests} onSave={(saved) => {
+              <RequestDetail key={selected.reference} request={selected} requests={requests} guided={guided} onLoad={setRequests} onSave={(saved) => {
                 setRequests((current) => current.map((item) => item.reference === saved.reference ? saved : item));
               }} />
             ) : (

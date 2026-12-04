@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { officeDemoHref } from './officeDemo';
 import { FINAL_LUNCH_FRAME, FRAME_HEIGHT, FRAME_WIDTH, lunchFrameUrl, playLunchOnScroll } from './lunchPlayback';
 
 const meals = [
@@ -98,7 +99,10 @@ export function LunchPage() {
         <div className="shell">
           <div className="menu-heading">
             <h2 id="menu-title">Lunch from home</h2>
-            <a className="menu-link menu-link--primary" href="/office/request">Request office lunch</a>
+            <div className="menu-actions">
+              <a className="menu-link menu-link--primary" href="/office/request">Request office lunch</a>
+              <a className="menu-link" href={officeDemoHref('/office/request')}>Try the office lunch demo</a>
+            </div>
           </div>
           <div className="menu-grid">
             {meals.map((meal) => (
