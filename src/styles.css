@@ -32,7 +32,7 @@ body {
 .hero-stage {
   --scene-progress: 0;
   --scene-pan: 0.62;
-  --scene-scale: 1;
+  --photo-x: 42.56%;
   --scene-dip: 0;
   --opening-copy: 1;
   --pullback-copy: 0;
@@ -70,10 +70,11 @@ body {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+.hero-photo img {
   object-fit: cover;
-  object-position: calc(50% - var(--scene-pan) * 12%) 44%;
-  scale: var(--scene-scale);
-  transform-origin: 50% 44%;
+  object-position: var(--photo-x) 44%;
 }
 
 .hero-stage::before,
@@ -335,8 +336,7 @@ h3 {
     mask-composite: intersect;
   }
 
-  .hero-photo img,
-  .hero-photo canvas {
+  .hero-photo img {
     object-position: 50% 44%;
   }
 
@@ -417,7 +417,6 @@ h3 {
 
   .hero-photo img {
     object-position: 50% 44%;
-    scale: 1;
   }
 
   .hero-copy--opening {

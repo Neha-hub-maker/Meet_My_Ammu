@@ -17,13 +17,15 @@ const meals = [
 export function LunchPage() {
   const storyRef = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
+  const posterRef = useRef<HTMLImageElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
     const story = storyRef.current;
     const stage = stageRef.current;
+    const poster = posterRef.current;
     const canvas = canvasRef.current;
-    if (story && stage && canvas) return playLunchOnScroll(story, stage, canvas);
+    if (story && stage && poster && canvas) return playLunchOnScroll(story, stage, poster, canvas);
   }, []);
 
   return (
@@ -33,6 +35,7 @@ export function LunchPage() {
           <div className="scene-light" aria-hidden="true" />
           <div className="hero-photo">
             <img
+              ref={posterRef}
               src={lunchFrameUrl(0)}
               width={FRAME_WIDTH}
               height={FRAME_HEIGHT}
@@ -44,7 +47,7 @@ export function LunchPage() {
                 }
               }}
             />
-            <canvas ref={canvasRef} width={FRAME_WIDTH} height={FRAME_HEIGHT} aria-hidden="true" />
+            <canvas ref={canvasRef} aria-hidden="true" />
           </div>
           <div className="scene-shade" aria-hidden="true" />
 
