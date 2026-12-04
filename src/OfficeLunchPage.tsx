@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, PropsWithChildren } from 'react';
 import {
-  DEMO_PRICE_PER_MEAL, TRIAL_MENU, trialLunchStorage,
+  DEMO_PRICE_PER_MEAL, trialLunchStorage,
 } from './officeLunchStorage';
 import type { TrialLunchInput, TrialLunchReceipt } from './officeLunchStorage';
+import { LUNCH_WINDOWS, SERVICE_AREA, TRIAL_MENU } from './trialLunchMenu';
 import './officeLunch.css';
 
-const SERVICE_AREA = 'Mirpur 10';
-const WINDOWS = ['12:00 PM – 12:30 PM', '12:30 PM – 1:00 PM', '1:00 PM – 1:30 PM'];
 const DEFAULT_FIELDS = {
   officeName: '', serviceArea: SERVICE_AREA, contactName: '', workEmail: '',
   deliveryDate: '', deliveryWindow: '', mealCount: '50', deliveryNotes: '',
@@ -53,7 +52,7 @@ function validate(fields: Fields, minDate: string): Errors {
   if (!parseDeliveryDate(fields.deliveryDate) || fields.deliveryDate < minDate) {
     errors.deliveryDate = 'Choose a date after today in Dhaka.';
   }
-  if (!WINDOWS.includes(fields.deliveryWindow)) errors.deliveryWindow = 'Choose a lunch delivery window.';
+  if (!LUNCH_WINDOWS.some((window) => window === fields.deliveryWindow)) errors.deliveryWindow = 'Choose a lunch delivery window.';
   if (parseMealCount(fields.mealCount) === null) errors.mealCount = 'Enter a positive whole number of meals.';
   return errors;
 }
@@ -232,7 +231,7 @@ export function OfficeLunchPage() {
                     <Field name="deliveryWindow" label="Delivery window (Dhaka time)" error={errors.deliveryWindow}>
                       <select {...fieldProps('deliveryWindow')} required>
                         <option value="">Choose a window</option>
-                        {WINDOWS.map((window) => <option key={window}>{window}</option>)}
+                        {LUNCH_WINDOWS.map((window) => <option key={window}>{window}</option>)}
                       </select>
                     </Field>
                     <Field name="mealCount" label="Meal count" error={errors.mealCount}>

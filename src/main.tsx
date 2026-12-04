@@ -1,5 +1,6 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+import { CoordinatorPage } from './CoordinatorPage';
 import { LunchPage } from './LunchPage';
 import { OfficeLunchPage } from './OfficeLunchPage';
 import './styles.css';
@@ -10,11 +11,18 @@ if (!root) {
   throw new Error('The application root is missing.');
 }
 
-const officeRequest = window.location.pathname.replace(/\/$/, '') === '/office/request';
-if (officeRequest) document.title = 'Request office lunch | Meet_My_Ammu';
+const path = window.location.pathname.replace(/\/$/, '');
+let Page = LunchPage;
+if (path === '/office/request') {
+  Page = OfficeLunchPage;
+  document.title = 'Request office lunch | Meet_My_Ammu';
+} else if (path === '/coordinator') {
+  Page = CoordinatorPage;
+  document.title = 'Coordinator dashboard | Meet_My_Ammu';
+}
 
 createRoot(root).render(
   <StrictMode>
-    {officeRequest ? <OfficeLunchPage /> : <LunchPage />}
+    <Page />
   </StrictMode>,
 );
