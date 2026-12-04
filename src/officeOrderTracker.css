@@ -1,0 +1,51 @@
+.order-tracker-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem;
+  max-width: 35rem;
+  margin-bottom: 1.25rem;
+}
+
+.order-tracker-search .office-field {
+  flex: 1 1 13rem;
+}
+
+.order-tracker-layout {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+.order-tracker-status {
+  color: #774517;
+  font-weight: 750;
+}
+
+.order-tracker-stages {
+  display: grid;
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+
+.order-tracker-stages li {
+  padding: 0.65rem 0.25rem;
+  border-bottom: 1px solid var(--office-border);
+}
+
+.order-tracker-stages li[aria-current='step'] {
+  color: #774517;
+}
+
+.order-tracker-stages span {
+  display: inline-block;
+  margin-inline-start: 0.65rem;
+  color: var(--office-muted);
+  font-size: 0.875rem;
+}
+
+@media (min-width: 48rem) {
+  .order-tracker-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

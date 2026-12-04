@@ -47,6 +47,7 @@ export interface TrialLunchStorage {
   readonly modeLabel: string;
   readonly saveNotice: string;
   latest(): Promise<TrialLunchReceipt | null>;
+  get(reference: string): Promise<TrialLunchRequest | null>;
   list(): Promise<TrialLunchRequest[]>;
   save(reference: string, input: TrialLunchInput): Promise<TrialLunchReceipt>;
   saveAssignments(reference: string, proposal: ProposedPlan): Promise<TrialLunchRequest>;
@@ -167,6 +168,11 @@ export const trialLunchStorage: TrialLunchStorage = {
 
   async latest() {
     return readRequests(window.localStorage)[0] ?? null;
+  },
+
+  async get(reference) {
+    const request = readRequest(window.localStorage.getItem(PREFIX + reference));
+    return request?.reference === reference ? request : null;
   },
 
   async list() {

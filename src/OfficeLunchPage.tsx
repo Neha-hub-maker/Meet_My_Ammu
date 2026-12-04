@@ -194,7 +194,10 @@ export function OfficeLunchPage() {
               : isFulfillmentStatus(receipt.status) ? 'Cooks have accepted every dish. Delivery is pending confirmation.'
                 : 'Cook capacity and delivery are pending confirmation.'}</p>
             <p className="office-storage-notice">{trialLunchStorage.saveNotice}</p>
-            <button className="office-button" type="button" onClick={reset}>Start another request</button>
+            <div className="office-receipt-actions">
+              <a className="office-button office-button-link" href={`/office/track?ref=${encodeURIComponent(receipt.reference)}`}>Track this request</a>
+              <button className="office-button" type="button" onClick={reset}>Start another request</button>
+            </div>
           </section>
         ) : (
           <>
