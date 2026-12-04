@@ -1,10 +1,13 @@
-import { proposePlan } from './coordinatorMatching';
-import type { CookMatch, ProposedPlan, SavedPlan } from './coordinatorMatching';
+import { findBackup, proposePlan } from './coordinatorMatching';
+import type { AssignmentOffer, AssignmentResponse, CookMatch, DishAssignment, ProposedPlan, RecordedPlan } from './coordinatorMatching';
 import { TRIAL_DISHES, TRIAL_MENU } from './trialLunchMenu';
+import type { TrialDish } from './trialLunchMenu';
 
 export const DEMO_PRICE_PER_MEAL = 180;
 export const REVIEW_STATUS = 'Awaiting coordinator review';
 export const ACCEPTANCE_STATUS = 'Awaiting cook acceptance';
+export const REASSIGNMENT_STATUS = 'Needs reassignment';
+export const CONFIRMED_STATUS = 'Confirmed';
 
 export interface TrialLunchInput {
   officeName: string;
@@ -21,13 +24,20 @@ export interface TrialLunchReceipt {
   reference: string;
   savedAt: string;
   quotedTotal: number;
-  status: typeof REVIEW_STATUS | typeof ACCEPTANCE_STATUS;
+  status: typeof REVIEW_STATUS | typeof ACCEPTANCE_STATUS | typeof REASSIGNMENT_STATUS | typeof CONFIRMED_STATUS;
 }
 
 export interface TrialLunchRequest extends TrialLunchInput, TrialLunchReceipt {
   menu: string;
   pricePerMeal: number;
-  plan?: SavedPlan;
+  plan?: RecordedPlan;
+}
+
+export interface CookAssignment {
+  requestReference: string;
+  deliveryDate: string;
+  deliveryWindow: string;
+  offer: AssignmentOffer;
 }
 
 export interface TrialLunchStorage {
@@ -37,6 +47,9 @@ export interface TrialLunchStorage {
   list(): Promise<TrialLunchRequest[]>;
   save(reference: string, input: TrialLunchInput): Promise<TrialLunchReceipt>;
   saveAssignments(reference: string, proposal: ProposedPlan): Promise<TrialLunchRequest>;
+  cookAssignments(cookId: string): Promise<CookAssignment[]>;
+  respond(reference: string, offerId: string, cookId: string, response: AssignmentResponse): Promise<AssignmentOffer>;
+  offerBackup(reference: string, dish: TrialDish, cookId: string): Promise<TrialLunchRequest>;
 }
 
 const PREFIX = 'meet-my-ammu.office-lunch.v1.';
@@ -49,28 +62,51 @@ function isMatch(match: Partial<CookMatch> | null | undefined, portions: number)
     && Number.isSafeInteger(match.availableCapacity) && match.availableCapacity >= portions;
 }
 
-function isCompletePlan(plan: Partial<SavedPlan> | null | undefined, portions: number) {
-  return Array.isArray(plan?.assignments) && plan.assignments.length === TRIAL_DISHES.length
-    && TRIAL_DISHES.every((dish) => plan.assignments?.some((assignment) => assignment?.dish === dish
-      && assignment.portions === portions && isMatch(assignment, portions)))
-    && (plan.chickenBackup === undefined || isMatch(plan.chickenBackup, portions));
+function newOffer(reference: string, index: number, assignment: DishAssignment): AssignmentOffer {
+  return { ...assignment, id: `${reference}:${index + 1}`, response: 'pending' };
+}
+
+function orderStatus(plan: RecordedPlan): TrialLunchReceipt['status'] {
+  const active = plan.assignments.filter((assignment) => assignment.response !== 'declined');
+  if (TRIAL_DISHES.some((dish) => !active.some((assignment) => assignment.dish === dish))) return REASSIGNMENT_STATUS;
+  return active.every((assignment) => assignment.response === 'accepted') ? CONFIRMED_STATUS : ACCEPTANCE_STATUS;
+}
+
+function readPlan(reference: string, plan: Partial<RecordedPlan> | null | undefined, portions: number) {
+  if (!Array.isArray(plan?.assignments) || !plan.assignments.every((assignment) => assignment
+    && TRIAL_DISHES.includes(assignment.dish) && assignment.portions === portions && isMatch(assignment, portions))
+    || (plan.chickenBackup !== undefined && !isMatch(plan.chickenBackup, portions))) return null;
+
+  // Plans saved before cook responses were introduced had one offer per dish, without IDs or responses.
+  const legacy = plan.assignments.length === TRIAL_DISHES.length
+    && plan.assignments.every((offer) => offer.id === undefined && offer.response === undefined);
+  const assignments = legacy ? plan.assignments.map((offer, index) => newOffer(reference, index, offer)) : plan.assignments;
+  if (!assignments.every((offer) => typeof offer.id === 'string'
+    && (offer.response === 'pending' || ((offer.response === 'accepted' || offer.response === 'declined')
+      && typeof offer.respondedAt === 'string')))
+    || new Set(assignments.map((offer) => offer.id)).size !== assignments.length
+    || TRIAL_DISHES.some((dish) => {
+      const offers = assignments.filter((offer) => offer.dish === dish);
+      return offers.length === 0 || offers.filter((offer) => offer.response !== 'declined').length > 1;
+    })) return null;
+
+  return { assignments, chickenBackup: plan.chickenBackup };
 }
 
 function readRequest(value: string | null): TrialLunchRequest | null {
   if (!value) return null;
   try {
     const request = JSON.parse(value) as Partial<TrialLunchRequest> | null;
-    if (!request || typeof request.mealCount !== 'number' || request.mealCount <= 0
+    if (!request || typeof request.reference !== 'string' || typeof request.mealCount !== 'number' || request.mealCount <= 0
       || !Number.isSafeInteger(request.mealCount) || !Number.isSafeInteger(request.quotedTotal)
       || !Number.isSafeInteger(request.pricePerMeal)
-      || ![request.reference, request.savedAt, request.officeName, request.serviceArea, request.contactName,
+      || ![request.savedAt, request.officeName, request.serviceArea, request.contactName,
         request.workEmail, request.deliveryDate, request.deliveryWindow, request.deliveryNotes, request.menu]
         .every((field) => typeof field === 'string')) return null;
 
-    if (request.status === REVIEW_STATUS && request.plan === undefined
-      || request.status === ACCEPTANCE_STATUS && isCompletePlan(request.plan, request.mealCount)) {
-      return request as TrialLunchRequest;
-    }
+    if (request.status === REVIEW_STATUS && request.plan === undefined) return request as TrialLunchRequest;
+    const plan = readPlan(request.reference, request.plan, request.mealCount);
+    if (plan) return { ...request, plan, status: orderStatus(plan) } as TrialLunchRequest;
   } catch {
     // Ignore unreadable demo records when restoring the latest confirmation.
   }
@@ -85,6 +121,21 @@ function readRequests(storage: Storage) {
     if (request && key === PREFIX + request.reference) requests.push(request);
   }
   return requests.sort((a, b) => b.savedAt.localeCompare(a.savedAt) || a.reference.localeCompare(b.reference));
+}
+
+async function updateRequest(reference: string, update: (request: TrialLunchRequest, storage: Storage) => TrialLunchRequest) {
+  function write() {
+    const storage = window.localStorage;
+    const key = PREFIX + reference;
+    const request = readRequest(storage.getItem(key));
+    if (!request || request.reference !== reference) throw new Error('Request unavailable');
+    const updated = update(request, storage);
+    if (updated !== request) storage.setItem(key, JSON.stringify(updated));
+    return updated;
+  }
+
+  // Serialize response and capacity updates across tabs where Web Locks is available.
+  return navigator.locks ? navigator.locks.request(PREFIX + 'assignments', write) : write();
 }
 
 export const trialLunchStorage: TrialLunchStorage = {
@@ -119,11 +170,7 @@ export const trialLunchStorage: TrialLunchStorage = {
   },
 
   async saveAssignments(reference, proposal) {
-    function write() {
-      const storage = window.localStorage;
-      const key = PREFIX + reference;
-      const request = readRequest(storage.getItem(key));
-      if (!request || request.reference !== reference) throw new Error('Request unavailable');
+    return updateRequest(reference, (request, storage) => {
       if (request.plan) return request;
 
       const currentPlan = proposePlan(request, readRequests(storage));
@@ -131,16 +178,57 @@ export const trialLunchStorage: TrialLunchStorage = {
         throw new AssignmentPlanChangedError();
       }
 
-      const updated: TrialLunchRequest = {
+      return {
         ...request,
         status: ACCEPTANCE_STATUS,
-        plan: { assignments: currentPlan.assignments, chickenBackup: currentPlan.chickenBackup },
+        plan: {
+          assignments: currentPlan.assignments.map((assignment, index) => newOffer(reference, index, assignment)),
+          chickenBackup: currentPlan.chickenBackup,
+        },
       };
-      storage.setItem(key, JSON.stringify(updated));
-      return updated;
-    }
+    });
+  },
 
-    // Serialize the capacity check and write across tabs where Web Locks is available.
-    return navigator.locks ? navigator.locks.request(PREFIX + 'assignments', write) : write();
+  async cookAssignments(cookId) {
+    return readRequests(window.localStorage).flatMap((request) =>
+      (request.plan?.assignments ?? []).filter((offer) => offer.cookId === cookId).map((offer) => ({
+        requestReference: request.reference,
+        deliveryDate: request.deliveryDate,
+        deliveryWindow: request.deliveryWindow,
+        offer,
+      })),
+    );
+  },
+
+  async respond(reference, offerId, cookId, response) {
+    function getOffer(plan: RecordedPlan | undefined) {
+      const offer = plan?.assignments.find((assignment) => assignment.id === offerId && assignment.cookId === cookId);
+      if (!offer) throw new Error('Assignment unavailable');
+      return offer;
+    }
+    const updated = await updateRequest(reference, (request) => {
+      const existing = getOffer(request.plan);
+      if (existing.response !== 'pending' || !request.plan) return request;
+      const offer: AssignmentOffer = { ...existing, response, respondedAt: new Date().toISOString() };
+      const plan = { ...request.plan, assignments: request.plan.assignments.map((item) => item.id === offerId ? offer : item) };
+      return { ...request, plan, status: orderStatus(plan) };
+    });
+    return getOffer(updated.plan);
+  },
+
+  async offerBackup(reference, dish, cookId) {
+    return updateRequest(reference, (request, storage) => {
+      if (!request.plan) throw new Error('Plan unavailable');
+      const active = request.plan.assignments.find((offer) => offer.dish === dish && offer.response !== 'declined');
+      if (active?.cookId === cookId) return request;
+      const backup = findBackup(request, readRequests(storage), dish);
+      if (backup?.cookId !== cookId) throw new AssignmentPlanChangedError();
+
+      const plan = {
+        ...request.plan,
+        assignments: [...request.plan.assignments, newOffer(reference, request.plan.assignments.length, backup)],
+      };
+      return { ...request, plan, status: orderStatus(plan) };
+    });
   },
 };

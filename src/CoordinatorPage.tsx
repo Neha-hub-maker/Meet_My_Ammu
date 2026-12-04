@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { proposePlan } from './coordinatorMatching';
-import type { ProposedPlan, SavedPlan } from './coordinatorMatching';
+import { findBackup, proposePlan, RESPONSE_LABELS } from './coordinatorMatching';
+import type { DishAssignment, ProposedPlan, RecordedPlan, SavedPlan } from './coordinatorMatching';
 import { ACCEPTANCE_STATUS, AssignmentPlanChangedError, trialLunchStorage } from './officeLunchStorage';
 import type { TrialLunchRequest } from './officeLunchStorage';
 import { TRIAL_DISHES } from './trialLunchMenu';
@@ -63,15 +63,76 @@ function PlanDishes({ plan, shortages, portions }: {
   );
 }
 
-function RequestDetail({ request, onLoad, onSave }: {
+function SavedDishes({ request, plan, requests, busy, onOffer }: {
   request: TrialLunchRequest;
+  plan: RecordedPlan;
+  requests: TrialLunchRequest[];
+  busy: boolean;
+  onOffer: (backup: DishAssignment) => void;
+}) {
+  const responses = plan.assignments.filter((item) => item.response !== 'pending');
+  return (
+    <>
+      <ul className="coordinator-dishes">
+        {TRIAL_DISHES.map((dish) => {
+          const active = plan.assignments.find((item) => item.dish === dish && item.response !== 'declined');
+          const backup = active ? undefined : findBackup(request, requests, dish);
+          return (
+            <li key={dish} className="coordinator-dish">
+              <h4>{dish}</h4>
+              <p className="coordinator-capacity">{numberFormat.format(request.mealCount)} portions required</p>
+              {active ? (
+                <>
+                  <p className="coordinator-cook">{active.cookName} · {RESPONSE_LABELS[active.response]}</p>
+                  <p className="coordinator-capacity">{numberFormat.format(active.availableCapacity)} portions available before assignment</p>
+                  <p className="coordinator-reason">{active.reason}</p>
+                </>
+              ) : (
+                <>
+                  <p className="coordinator-shortage">{numberFormat.format(request.mealCount)} portions uncovered</p>
+                  {backup ? (
+                    <>
+                      <p className="coordinator-capacity">{backup.cookName} · {numberFormat.format(backup.availableCapacity)} portions available</p>
+                      <button type="button" className="coordinator-open coordinator-offer" disabled={busy}
+                        onClick={() => onOffer(backup)}>Offer {dish.toLowerCase()} to {backup.cookName}</button>
+                    </>
+                  ) : <p className="coordinator-reason">No eligible backup for this dish and delivery slot.</p>}
+                </>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {plan.chickenBackup && !plan.assignments.some((item) => item.dish === 'Chicken curry' && item.response === 'declined') && (
+        <div className="coordinator-backup">
+          <h4>Chicken curry backup at planning</h4>
+          <p><strong>{plan.chickenBackup.cookName}</strong> · {numberFormat.format(plan.chickenBackup.availableCapacity)} portions available</p>
+        </div>
+      )}
+      {responses.length > 0 && (
+        <div className="coordinator-history">
+          <h4>Assignment history</h4>
+          <ul>
+            {responses.map((item) => (
+              <li key={item.id}>{item.dish} · {item.cookName} · {RESPONSE_LABELS[item.response]}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
+  );
+}
+
+function RequestDetail({ request, requests, onLoad, onSave }: {
+  request: TrialLunchRequest;
+  requests: TrialLunchRequest[];
   onLoad: (requests: TrialLunchRequest[]) => void;
   onSave: (request: TrialLunchRequest) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const inFlight = useRef(false);
   const [proposal, setProposal] = useState<ProposedPlan | null>(null);
-  const [action, setAction] = useState<'generating' | 'saving' | null>(null);
+  const [action, setAction] = useState<'generating' | 'saving' | 'offering' | null>(null);
   const [error, setError] = useState('');
   const plan = request.plan ?? proposal;
   const shortages = request.plan ? [] : proposal?.shortages ?? [];
@@ -118,6 +179,26 @@ function RequestDetail({ request, onLoad, onSave }: {
     }
   }
 
+  async function offerBackup(backup: DishAssignment) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setAction('offering');
+    setError('');
+    try {
+      onSave(await trialLunchStorage.offerBackup(request.reference, backup.dish, backup.cookId));
+    } catch (error) {
+      if (error instanceof AssignmentPlanChangedError) {
+        setError('Capacity or responses changed for this slot. Review the latest assignments.');
+        try { onLoad(await trialLunchStorage.list()); } catch { /* Keep the existing view if refreshing fails. */ }
+      } else {
+        setError('The backup offer couldn’t be saved. Try again.');
+      }
+    } finally {
+      inFlight.current = false;
+      setAction(null);
+    }
+  }
+
   return (
     <section className="office-panel coordinator-detail" aria-labelledby="detail-heading">
       <h2 id="detail-heading" ref={heading} tabIndex={-1}>{request.officeName}</h2>
@@ -135,7 +216,9 @@ function RequestDetail({ request, onLoad, onSave }: {
       {plan && (
         <section className="coordinator-plan" aria-labelledby="plan-heading">
           <h3 id="plan-heading">{request.plan ? 'Saved assignments' : 'Proposed plan'}</h3>
-          <PlanDishes plan={plan} shortages={shortages} portions={request.mealCount} />
+          {request.plan ? (
+            <SavedDishes request={request} plan={request.plan} requests={requests} busy={action !== null} onOffer={offerBackup} />
+          ) : <PlanDishes plan={plan} shortages={shortages} portions={request.mealCount} />}
           {shortages.length > 0 && <p className="coordinator-shortage" role="status">This request stays under review until every dish has a cook.</p>}
           {!request.plan && (
             <button className="office-button" type="button" disabled={action !== null || shortages.length > 0} onClick={save}>
@@ -219,7 +302,7 @@ export function CoordinatorPage() {
               </ul>
             </section>
             {selected ? (
-              <RequestDetail key={selected.reference} request={selected} onLoad={setRequests} onSave={(saved) => {
+              <RequestDetail key={selected.reference} request={selected} requests={requests} onLoad={setRequests} onSave={(saved) => {
                 setRequests((current) => current.map((item) => item.reference === saved.reference ? saved : item));
               }} />
             ) : (

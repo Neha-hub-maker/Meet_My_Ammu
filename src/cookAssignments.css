@@ -1,0 +1,102 @@
+.cook-page {
+  font-family: 'Noto Sans Bengali', system-ui, sans-serif;
+}
+
+.cook-page h1,
+.cook-page h2 {
+  font-family: 'Noto Serif Bengali', Georgia, serif;
+  letter-spacing: 0;
+  line-height: 1.25;
+}
+
+.cook-picker {
+  max-width: 26rem;
+  margin-bottom: 1.25rem;
+}
+
+.cook-list {
+  display: grid;
+  align-items: start;
+  gap: 1rem;
+}
+
+.cook-card-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 0.8rem;
+  margin-bottom: 0.65rem;
+}
+
+.cook-card-heading h2 {
+  margin: 0;
+}
+
+.cook-assignment .office-summary div:last-child {
+  grid-template-columns: 1fr;
+  gap: 0.3rem;
+}
+
+.cook-assignment .office-summary div:last-child dd {
+  text-align: start;
+}
+
+.cook-status {
+  padding: 0.35rem 0.6rem;
+  border-radius: 0.35rem;
+  background: #f4e6d4;
+  color: #774517;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.cook-status[data-response='accepted'] {
+  background: #e5eddb;
+  color: #304822;
+}
+
+.cook-status[data-response='declined'] {
+  background: #fae5dc;
+  color: var(--office-error);
+}
+
+.cook-response,
+.cook-assignment .office-alert {
+  margin-top: 1rem;
+}
+
+.cook-response p {
+  margin: 0 0 0.65rem;
+  color: var(--office-muted);
+}
+
+.cook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem;
+}
+
+.cook-actions .cook-secondary {
+  border-color: var(--office-border);
+  background: var(--office-surface);
+}
+
+.cook-actions .cook-secondary:hover {
+  background: #f4e6d4;
+}
+
+.cook-actions .cook-decline {
+  background: var(--office-error);
+  color: var(--office-surface);
+}
+
+.cook-actions .cook-decline:hover {
+  background: #762419;
+}
+
+@media (min-width: 50rem) {
+  .cook-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

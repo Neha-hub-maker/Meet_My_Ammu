@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, PropsWithChildren } from 'react';
 import {
-  DEMO_PRICE_PER_MEAL, trialLunchStorage,
+  CONFIRMED_STATUS, DEMO_PRICE_PER_MEAL, trialLunchStorage,
 } from './officeLunchStorage';
 import type { TrialLunchInput, TrialLunchReceipt } from './officeLunchStorage';
 import { LUNCH_WINDOWS, SERVICE_AREA, TRIAL_MENU } from './trialLunchMenu';
@@ -189,7 +189,9 @@ export function OfficeLunchPage() {
               <div><dt>Request reference</dt><dd>{receipt.reference}</dd></div>
               <div><dt>Indicative demo quote</dt><dd>{taka(receipt.quotedTotal)}</dd></div>
             </dl>
-            <p>Cook capacity and delivery are pending confirmation.</p>
+            <p>{receipt.status === CONFIRMED_STATUS
+              ? 'Cooks have accepted every dish. Delivery is pending confirmation.'
+              : 'Cook capacity and delivery are pending confirmation.'}</p>
             <p className="office-storage-notice">{trialLunchStorage.saveNotice}</p>
             <button className="office-button" type="button" onClick={reset}>Start another request</button>
           </section>
