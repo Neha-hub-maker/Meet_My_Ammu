@@ -173,7 +173,7 @@ export function CoordinatorPage() {
       <header className="office-header">
         <div className="office-shell">
           <a className="wordmark" href="/">Meet_My_Ammu</a>
-          <a className="office-back" href="/">Back to lunch</a>
+          <a className="office-back" href="/">Back to home</a>
         </div>
       </header>
 
