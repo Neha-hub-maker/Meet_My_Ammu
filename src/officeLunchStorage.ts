@@ -1,4 +1,4 @@
-import { findBackup, proposePlan } from './coordinatorMatching';
+import { DEMO_BDT_PER_PORTION, findBackup, proposePlan } from './coordinatorMatching';
 import type { AssignmentOffer, AssignmentResponse, CookMatch, DishAssignment, ProposedPlan, RecordedPlan } from './coordinatorMatching';
 import { advanceFulfillment, CONFIRMED_STATUS, DELIVERED_STATUS, isFulfillmentStatus, PICKED_UP_STATUS, readFulfillment } from './fulfillment';
 import type { FulfillmentAction, FulfillmentEvent, FulfillmentOrder, FulfillmentStatus } from './fulfillment';
@@ -43,6 +43,14 @@ export interface CookAssignment {
   offer: AssignmentOffer;
 }
 
+export interface CookEarning {
+  id: string;
+  requestReference: string;
+  deliveryDate: string;
+  offer: AssignmentOffer;
+  amountBdt: number | null;
+}
+
 export interface TrialLunchStorage {
   readonly modeLabel: string;
   readonly saveNotice: string;
@@ -51,6 +59,7 @@ export interface TrialLunchStorage {
   list(): Promise<TrialLunchRequest[]>;
   save(reference: string, input: TrialLunchInput): Promise<TrialLunchReceipt>;
   saveAssignments(reference: string, proposal: ProposedPlan): Promise<TrialLunchRequest>;
+  cookEarnings(cookId: string): Promise<CookEarning[]>;
   cookAssignments(cookId: string): Promise<CookAssignment[]>;
   respond(reference: string, offerId: string, cookId: string, response: AssignmentResponse): Promise<AssignmentOffer>;
   offerBackup(reference: string, dish: TrialDish, cookId: string): Promise<TrialLunchRequest>;
@@ -69,7 +78,12 @@ function isMatch(match: Partial<CookMatch> | null | undefined, portions: number)
 }
 
 function newOffer(reference: string, index: number, assignment: DishAssignment): AssignmentOffer {
-  return { ...assignment, id: `${reference}:${index + 1}`, response: 'pending' };
+  return {
+    ...assignment,
+    agreedAmountBdt: assignment.portions * DEMO_BDT_PER_PORTION,
+    id: `${reference}:${index + 1}`,
+    response: 'pending',
+  };
 }
 
 function orderStatus(plan: RecordedPlan): TrialLunchReceipt['status'] {
@@ -86,7 +100,9 @@ function readPlan(reference: string, plan: Partial<RecordedPlan> | null | undefi
   // Plans saved before cook responses were introduced had one offer per dish, without IDs or responses.
   const legacy = plan.assignments.length === TRIAL_DISHES.length
     && plan.assignments.every((offer) => offer.id === undefined && offer.response === undefined);
-  const assignments = legacy ? plan.assignments.map((offer, index) => newOffer(reference, index, offer)) : plan.assignments;
+  const assignments = legacy ? plan.assignments.map((offer, index) => ({
+    ...offer, id: `${reference}:${index + 1}`, response: 'pending' as const,
+  })) : plan.assignments;
   if (!assignments.every((offer) => typeof offer.id === 'string'
     && (offer.response === 'pending' || ((offer.response === 'accepted' || offer.response === 'declined')
       && typeof offer.respondedAt === 'string')))
@@ -216,6 +232,21 @@ export const trialLunchStorage: TrialLunchStorage = {
         },
       };
     });
+  },
+
+  async cookEarnings(cookId) {
+    // A stable projection of saved assignments needs no append or backfill on delivery.
+    return readRequests(window.localStorage).filter((request) => request.status === DELIVERED_STATUS)
+      .flatMap((request) => (request.plan?.assignments ?? [])
+        .filter((offer) => offer.cookId === cookId && offer.response === 'accepted')
+        .map((offer) => ({
+          id: JSON.stringify([request.reference, offer.id]),
+          requestReference: request.reference,
+          deliveryDate: request.deliveryDate,
+          offer,
+          amountBdt: typeof offer.agreedAmountBdt === 'number' && Number.isFinite(offer.agreedAmountBdt)
+            && offer.agreedAmountBdt >= 0 ? offer.agreedAmountBdt : null,
+        })));
   },
 
   async cookAssignments(cookId) {

@@ -43,7 +43,10 @@ export interface CookMatch {
   reason: string;
 }
 
+export const DEMO_BDT_PER_PORTION = 25;
+
 export interface DishAssignment extends CookMatch {
+  agreedAmountBdt?: number;
   dish: TrialDish;
   portions: number;
 }
