@@ -347,3 +347,25 @@
     top: 1rem;
   }
 }
+
+.profile-panel {
+  max-width: 42rem;
+}
+
+.profile-panel > p {
+  margin: 0.75rem 0;
+}
+
+.profile-account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.profile-secondary {
+  border-color: var(--office-border);
+  background: var(--office-surface);
+}

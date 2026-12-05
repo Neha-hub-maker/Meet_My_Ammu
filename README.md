@@ -48,3 +48,33 @@ The relay prints a generic acknowledgement for a 2xx response. If the call
 fails, retry with the same JSON. The relay sends `eventId` in the body and as the
 `Idempotency-Key` header. Use that value for deduplication in Make. Saving the
 assignment and submitting the event are separate operations.
+
+## Cook and office profiles
+
+Copy `.env.example` to `.env.local` for local development. Set
+`VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` for the development
+or test project. Set the same variable names in Vercel's Preview environment
+when testing a preview. Use the project's publishable key. Profile sign-in
+reports unavailable when the variables are missing, and the guided office lunch
+demo continues to use browser storage.
+
+Supabase Auth sends signup confirmation back to the profile page where signup
+started. Add these exact redirect paths for each authorized app origin:
+
+- `http://localhost:5173/cook/profile`
+- `http://localhost:5173/office/profile`
+- `https://<preview-host>/cook/profile`
+- `https://<preview-host>/office/profile`
+
+If using another local hostname or port, use that origin in the Auth redirect
+allowlist. Follow the project's email confirmation setting. When confirmation
+is enabled, open the link in the same browser as signup so the PKCE exchange
+can finish.
+
+Test `supabase/migrations/20261205060000_create_cook_and_office_profiles.sql`
+in an isolated Supabase project before applying the reviewed migration to
+the target. With two fictional accounts, save and retry each profile, check
+that each account sees a single row per type, and test cross-account reads,
+writes and ownership changes through the API using each user's session.
+Repeat read and write attempts with an anonymous client. Check that the
+guided demo works with both profile environment variables unset.

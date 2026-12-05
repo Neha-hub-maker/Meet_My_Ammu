@@ -7,6 +7,8 @@ import { FulfillmentPage } from './FulfillmentPage';
 import { LunchPage } from './LunchPage';
 import { OfficeLunchPage } from './OfficeLunchPage';
 import { OfficeOrderTrackerPage } from './OfficeOrderTrackerPage';
+import { CookProfilePage, OfficeProfilePage } from './ProfilePage';
+import { PROFILE_PATHS } from './profiles';
 import './styles.css';
 
 const root = document.getElementById('root');
@@ -30,6 +32,12 @@ if (path === '/office/request') {
   Page = CookAssignmentsPage;
 } else if (path === '/cook/earnings') {
   Page = CookEarningsPage;
+} else if (path === PROFILE_PATHS.cook) {
+  Page = CookProfilePage;
+  document.title = 'Join as a cook | Meet_My_Ammu';
+} else if (path === PROFILE_PATHS.office) {
+  Page = OfficeProfilePage;
+  document.title = 'Register your office | Meet_My_Ammu';
 } else if (path === '/fulfillment') {
   Page = FulfillmentPage;
   document.title = 'Packing & delivery | Meet_My_Ammu';
