@@ -5,6 +5,8 @@
     { "source": "/coordinator", "destination": "/index.html" },
     { "source": "/cook/assignments", "destination": "/index.html" },
     { "source": "/cook/earnings", "destination": "/index.html" },
+    { "source": "/cook/profile", "destination": "/index.html" },
+    { "source": "/office/profile", "destination": "/index.html" },
     { "source": "/fulfillment", "destination": "/index.html" }
   ]
 }
